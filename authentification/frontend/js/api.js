@@ -1,29 +1,58 @@
 export const API_URL = 'http://127.0.0.1:8000/api';
-export const TOKEN_STORAGE_KEY = 'staffmanager_token';
+const CSRF_COOKIE_URL = 'http://127.0.0.1:8000/sanctum/csrf-cookie';
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-// Envoie une requête JSON à l’API et expose les erreurs HTTP avec leur statut.
+function getCookie(name) {
+    const cookie = document.cookie
+        .split('; ')
+        .find((entry) => entry.startsWith(`${name}=`));
+
+    return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
+}
+
+async function getCsrfToken() {
+    const response = await fetch(CSRF_COOKIE_URL, {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+        throw new Error(`CSRF initialization failed with status ${response.status}.`);
+    }
+
+    const csrfToken = getCookie('XSRF-TOKEN');
+
+    if (!csrfToken) {
+        throw new Error('The authentication service did not provide a CSRF cookie.');
+    }
+
+    return csrfToken;
+}
+
+// Sends JSON requests using the Laravel session cookie and CSRF protection.
 export async function apiFetch(endpoint, options = {}) {
     const headers = new Headers(options.headers || {});
     headers.set('Accept', 'application/json');
-    headers.set('Content-Type', 'application/json');
 
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-
-    if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
-    } else {
-        headers.delete('Authorization');
+    if (options.body !== undefined && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
     }
 
-    const requestOptions = {
-        ...options,
-        headers,
-    };
+    const method = (options.method || 'GET').toUpperCase();
+
+    if (!SAFE_METHODS.has(method)) {
+        headers.set('X-XSRF-TOKEN', await getCsrfToken());
+    }
 
     let response;
 
     try {
-        response = await fetch(`${API_URL}${endpoint}`, requestOptions);
+        response = await fetch(`${API_URL}${endpoint}`, {
+            ...options,
+            method,
+            credentials: 'include',
+            headers,
+        });
     } catch (cause) {
         const networkError = new Error('La connexion au serveur API a échoué.');
         networkError.isNetworkError = true;

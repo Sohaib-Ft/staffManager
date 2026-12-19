@@ -1,4 +1,4 @@
-import { login, redirectIfLoggedIn } from './auth.js';
+import { getPostLoginUrl, login, redirectIfLoggedIn } from './auth.js';
 
 const loginForm = document.getElementById('login-form');
 const emailInput = document.getElementById('email');
@@ -109,7 +109,7 @@ async function handleLogin(event) {
 
     try {
         await login(email, password);
-        window.location.assign('dashboard.html');
+        window.location.assign(getPostLoginUrl());
     } catch (error) {
         if (error.status === 401) {
             showError('Email ou mot de passe incorrect');
@@ -144,8 +144,10 @@ if (new URLSearchParams(window.location.search).get('reset') === 'success') {
     showSuccess('Mot de passe réinitialisé. Vous pouvez vous connecter.');
 }
 
-redirectIfLoggedIn();
 loginForm.addEventListener('submit', handleLogin);
 emailInput.addEventListener('input', clearError);
 passwordInput.addEventListener('input', clearError);
 passwordToggle.addEventListener('click', togglePassword);
+redirectIfLoggedIn().catch((error) => {
+    showError(error.message || 'Impossible de vérifier la session auprès du serveur.');
+});

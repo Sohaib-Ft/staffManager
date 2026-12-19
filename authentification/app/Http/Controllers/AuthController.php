@@ -5,13 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    // Vérifie les identifiants et retourne un jeton Sanctum.
+    // Authentifie via la session Laravel utilisée par Sanctum SPA.
     public function login(Request $request): JsonResponse
     {
         $credentials = $request->validate([
@@ -19,14 +19,14 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        $user = User::query()->where('email', $credentials['email'])->first();
-
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! Auth::attempt($credentials)) {
             return response()->json(['message' => 'Email ou mot de passe incorrect'], 401);
         }
 
+        $request->session()->regenerate();
+        $user = $request->user();
+
         return response()->json([
-            'token' => $user->createToken('auth_token')->plainTextToken,
             'user' => [
                 'name' => $user->name,
                 'email' => $user->email,
@@ -42,6 +42,12 @@ class AuthController extends Controller
 
         if ($currentToken instanceof PersonalAccessToken) {
             $currentToken->delete();
+        }
+
+        if (Auth::guard('web')->check()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
         }
 
         return response()->json(['message' => 'Déconnexion réussie']);

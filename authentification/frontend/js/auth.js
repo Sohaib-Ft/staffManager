@@ -1,77 +1,66 @@
-import { apiFetch, TOKEN_STORAGE_KEY } from './api.js';
+import { apiFetch } from './api.js';
 
-const USER_STORAGE_KEY = 'staffmanager_user';
+const MAIN_APP_ORIGINS = new Set([
+    'http://127.0.0.1:5501',
+]);
+const MAIN_APP_URL = 'http://127.0.0.1:5501/';
 
-// Supprime les éléments de session conservés dans le navigateur.
 export function clearSessionData() {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(USER_STORAGE_KEY);
-}
-
-// Enregistre le jeton et le profil renvoyés après une connexion réussie.
-export function saveSession(token, user) {
-    if (
-        typeof token !== 'string'
-        || token.length === 0
-        || !user
-        || typeof user !== 'object'
-        || Array.isArray(user)
-    ) {
-        throw new Error('La réponse de connexion ne contient pas une session valide.');
+    try {
+        localStorage.removeItem('staffmanager_token');
+        localStorage.removeItem('staffmanager_user');
+    } catch (error) {
+        console.warn('Unable to clear legacy authentication storage.', error);
     }
-
-    const storedUser = JSON.stringify(user);
-    localStorage.setItem(USER_STORAGE_KEY, storedUser);
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
 }
 
-// Retourne le jeton conservé dans le navigateur.
-export function getToken() {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-}
+export function getPostLoginUrl() {
+    const returnUrl = new URLSearchParams(window.location.search).get('return');
 
-// Retourne le profil conservé ou vide une session mal formée.
-export function getUser() {
-    const storedUser = localStorage.getItem(USER_STORAGE_KEY);
-
-    if (!storedUser) {
-        return null;
+    if (!returnUrl) {
+        return MAIN_APP_URL;
     }
 
     try {
-        const user = JSON.parse(storedUser);
+        const destination = new URL(returnUrl);
 
-        if (!user || typeof user !== 'object' || Array.isArray(user)) {
-            throw new TypeError('Le profil enregistré n’est pas un objet valide.');
+        if (MAIN_APP_ORIGINS.has(destination.origin)) {
+            return destination.href;
         }
-
-        return user;
     } catch (error) {
-        console.error('Impossible de lire le profil enregistré.', error);
-        clearSessionData();
-        return null;
+        console.warn('Ignoring an invalid post-login return URL.', error);
     }
+
+    return MAIN_APP_URL;
 }
 
-// Indique si un jeton de connexion est enregistré.
-export function isLoggedIn() {
-    return Boolean(getToken());
+export async function getCurrentUser() {
+    clearSessionData();
+
+    const response = await apiFetch('/me');
+
+    if (!response || !response.user || typeof response.user !== 'object') {
+        throw new Error('The authentication service returned an invalid user profile.');
+    }
+
+    return response.user;
 }
 
-// Authentifie l’utilisateur et enregistre la session renvoyée par l’API.
+// Authenticates through Laravel and keeps the session in its HttpOnly cookie.
 export async function login(email, password) {
     const response = await apiFetch('/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
     });
-    const token = response && (response.token || response.access_token);
-    const user = response && response.user;
 
-    saveSession(token, user);
-    return user;
+    if (!response || !response.user || typeof response.user !== 'object') {
+        throw new Error('La réponse de connexion ne contient pas un profil valide.');
+    }
+
+    return response.user;
 }
 
-// Demande l’envoi d’un lien de réinitialisation à l’adresse saisie.
+// Requests a password reset for the supplied email address.
 export async function forgotPassword(email) {
     const response = await apiFetch('/forgot-password', {
         method: 'POST',
@@ -81,7 +70,7 @@ export async function forgotPassword(email) {
     return response.message;
 }
 
-// Envoie le nouveau mot de passe avec le jeton et l’adresse du lien.
+// Submits the reset token and new password to Laravel.
 export async function resetPassword(token, email, password, passwordConfirmation) {
     const response = await apiFetch('/reset-password', {
         method: 'POST',
@@ -96,41 +85,42 @@ export async function resetPassword(token, email, password, passwordConfirmation
     return response.message;
 }
 
-// Révoque la session puis efface les données locales même si l’API échoue.
+// Invalidates the Laravel session; no credential is stored in browser storage.
 export async function logout() {
     try {
         await apiFetch('/logout', { method: 'POST' });
     } catch (error) {
-        console.error('La révocation de la session a échoué.', error);
-    } finally {
-        clearSessionData();
-        window.location.replace('login.html');
+        if (error.status !== 401) {
+            throw error;
+        }
+    }
+
+    window.location.replace('login.html');
+}
+
+export async function requireAuth() {
+    try {
+        return await getCurrentUser();
+    } catch (error) {
+        if (error.status === 401) {
+            window.location.replace('login.html');
+            return null;
+        }
+
+        throw error;
     }
 }
 
-// Redirige vers la connexion lorsqu’aucune session complète n’est disponible.
-export function requireAuth() {
-    if (!isLoggedIn() || !getUser()) {
-        clearSessionData();
-        window.location.replace('login.html');
-        return false;
-    }
-
-    return true;
-}
-
-// Redirige vers le tableau de bord lorsqu’une session complète existe déjà.
-export function redirectIfLoggedIn() {
-    if (isLoggedIn() && getUser()) {
-        window.location.replace('dashboard.html');
+export async function redirectIfLoggedIn() {
+    try {
+        await getCurrentUser();
+        window.location.replace(getPostLoginUrl());
         return true;
+    } catch (error) {
+        if (error.status === 401) {
+            return false;
+        }
+
+        throw error;
     }
-
-    return false;
-}
-
-// Vérifie si le profil connecté possède le rôle demandé.
-export function hasRole(role) {
-    const user = getUser();
-    return Boolean(user && user.role === role);
 }

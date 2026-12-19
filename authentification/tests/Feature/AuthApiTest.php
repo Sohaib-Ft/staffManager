@@ -12,9 +12,10 @@ class AuthApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Retourne un jeton et le rôle du compte administrateur.
+    // Authentifie l’administrateur avec une session Laravel, sans jeton côté navigateur.
     public function test_admin_can_log_in(): void
     {
+        $this->withHeader('Origin', 'http://127.0.0.1:5500');
         User::query()->create([
             'name' => 'Administrateur',
             'email' => 'admin@staffmanager.com',
@@ -28,12 +29,63 @@ class AuthApiTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('user.role', 'admin')
             ->assertJsonPath('user.email', 'admin@staffmanager.com')
-            ->assertJsonStructure(['token', 'user' => ['name', 'email', 'role']]);
+            ->assertJsonStructure(['user' => ['name', 'email', 'role']])
+            ->assertJsonMissingPath('token');
+
+        $this->getJson('/api/me')
+            ->assertOk()
+            ->assertJsonPath('user.role', 'admin')
+            ->assertJsonPath('user.email', 'admin@staffmanager.com');
+    }
+
+    public function test_employee_can_log_in_with_a_session(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5500');
+        User::query()->create([
+            'name' => 'Employé',
+            'email' => 'employee@staffmanager.com',
+            'password' => 'Employee@1234',
+            'role' => 'user',
+        ]);
+
+        $this->postJson('/api/login', [
+            'email' => 'employee@staffmanager.com',
+            'password' => 'Employee@1234',
+        ])->assertOk()
+            ->assertJsonPath('user.role', 'user');
+
+        $this->getJson('/api/me')
+            ->assertOk()
+            ->assertJsonPath('user.role', 'user');
+    }
+
+    public function test_session_logout_invalidates_the_authenticated_session(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5500');
+        User::query()->create([
+            'name' => 'Employé',
+            'email' => 'employee@staffmanager.com',
+            'password' => 'Employee@1234',
+            'role' => 'user',
+        ]);
+
+        $this->postJson('/api/login', [
+            'email' => 'employee@staffmanager.com',
+            'password' => 'Employee@1234',
+        ])->assertOk();
+
+        $this->postJson('/api/logout')
+            ->assertOk()
+            ->assertExactJson(['message' => 'Déconnexion réussie']);
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/me')->assertUnauthorized();
     }
 
     // Retourne la même erreur pour un mot de passe faux ou un compte inconnu.
     public function test_invalid_credentials_share_the_same_response(): void
     {
+        $this->withHeader('Origin', 'http://127.0.0.1:5500');
         User::query()->create([
             'name' => 'Utilisateur',
             'email' => 'user@staffmanager.com',
@@ -59,6 +111,7 @@ class AuthApiTest extends TestCase
     // Retourne les erreurs de validation Laravel lorsque les champs manquent.
     public function test_login_requires_email_and_password(): void
     {
+        $this->withHeader('Origin', 'http://127.0.0.1:5500');
         $this->postJson('/api/login', [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['email', 'password']);
@@ -116,6 +169,7 @@ class AuthApiTest extends TestCase
     // Réinitialise le mot de passe et révoque tous les jetons Sanctum.
     public function test_reset_password_changes_password_and_revokes_tokens(): void
     {
+        $this->withHeader('Origin', 'http://127.0.0.1:5501');
         $user = User::query()->create([
             'name' => 'Administrateur',
             'email' => 'admin@staffmanager.com',
