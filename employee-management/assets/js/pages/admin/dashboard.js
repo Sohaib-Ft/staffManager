@@ -3,7 +3,7 @@ import { initAdminPage } from '../../components/layout.js';
 import { approveLeaveWithConflictPrompt } from '../../components/leave-approval.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
 import { getAllActivities } from '../../services/activity.service.js';
-import { getAllAttendance, getDailyAttendanceSummary } from '../../services/attendance.service.js';
+import { getAllAttendance, getDailyAttendanceSummary, getEligibleAttendanceRecords } from '../../services/attendance.service.js';
 import { getDepartmentsWithCounts } from '../../services/department.service.js';
 import { getEmployeesEnriched } from '../../services/employee.service.js';
 import { getLeavesEnriched, getLeaveStatistics, reviewLeaveRequest } from '../../services/leave.service.js';
@@ -59,7 +59,7 @@ function renderDashboard() {
     const today = getTodayISO();
     const employees = getEmployeesEnriched();
     const departments = getDepartmentsWithCounts();
-    const allAttendance = getAllAttendance();
+    const allAttendance = getEligibleAttendanceRecords(getAllAttendance(), employees);
     const todaySummary = getDailyAttendanceSummary(today);
     const leaves = getLeavesEnriched();
     const leaveStats = getLeaveStatistics();

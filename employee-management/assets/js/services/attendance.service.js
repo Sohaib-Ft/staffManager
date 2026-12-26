@@ -45,12 +45,37 @@ export function isValidTimeHHMM(timeStr) {
     return typeof timeStr === 'string' && TIME_HHMM_REGEX.test(timeStr.trim());
 }
 
-export function isEmployeeEligibleOnDate(employee, date) {
-    if (!employee || !employee.id || !isValidISODate(date)) return false;
-    if (employee.status !== 'Active') return false;
-    if (employee.hireDate && isValidISODate(employee.hireDate) && date < employee.hireDate) {
+export function getEmployeeHireDate(employee) {
+    const value = employee?.hireDate;
+    return isValidISODate(value) ? String(value).slice(0, 10) : '';
+}
+
+function getEmployeeEndDate(employee) {
+    // Support optional end-date fields defensively; current data model has no end date.
+    const value = employee?.endDate ?? employee?.employmentEndDate ?? employee?.terminationDate ?? '';
+    return isValidISODate(value) ? String(value).slice(0, 10) : '';
+}
+
+function isEmployeeEligibleOnDate(employee, date) {
+    if (!employee || !isValidISODate(date)) return false;
+    if (!isEmployeeActiveForAttendance(employee)) return false;
+    const hireDate = getEmployeeHireDate(employee);
+    if (hireDate && date < hireDate) {
         return false;
     }
+    const endDate = getEmployeeEndDate(employee);
+    if (endDate && date > endDate) {
+        return false;
+    }
+    return true;
+}
+
+function isAttendanceRecordEligible(record, employee) {
+    if (!record || !employee || !isValidISODate(record.date)) return false;
+    const hireDate = getEmployeeHireDate(employee);
+    if (hireDate && record.date < hireDate) return false;
+    const endDate = getEmployeeEndDate(employee);
+    if (endDate && record.date > endDate) return false;
     return true;
 }
 
@@ -370,7 +395,7 @@ export function getDailyAttendanceRecords(date = getTodayISO()) {
         if (rec.date !== date) continue;
         if (seenEmployees.has(rec.employeeId)) continue;
         const emp = empMap.get(rec.employeeId);
-        if (!emp) continue;
+        if (!emp || !isAttendanceRecordEligible(rec, emp)) continue;
 
         seenEmployees.add(rec.employeeId);
         rows.push({
@@ -387,6 +412,84 @@ export function getDailyAttendanceRecords(date = getTodayISO()) {
     }
 
     return rows.sort((a, b) => String(a.employeeId).localeCompare(String(b.employeeId), undefined, { numeric: true }));
+}
+
+/**
+ * Returns attendance records that are within the employee's employment period.
+ * Records before hire date (or after end date, if present) are excluded from
+ * reports/statistics without being silently deleted from storage.
+ */
+export function getEligibleAttendanceRecords(records = getAllAttendance(), employees = readCollection(STORAGE_KEYS.EMPLOYEES)) {
+    const empMap = new Map((Array.isArray(employees) ? employees : []).map((e) => [e.id, e]));
+    return (Array.isArray(records) ? records : []).filter((rec) => {
+        if (!rec || !isValidISODate(rec.date) || !rec.employeeId) return false;
+        const emp = empMap.get(rec.employeeId);
+        if (!emp) return false;
+        return isAttendanceRecordEligible(rec, emp);
+    });
+}
+
+export function getIneligibleAttendanceRecords(records = getAllAttendance(), employees = readCollection(STORAGE_KEYS.EMPLOYEES)) {
+    const empMap = new Map((Array.isArray(employees) ? employees : []).map((e) => [e.id, e]));
+    return (Array.isArray(records) ? records : []).filter((rec) => {
+        if (!rec || !isValidISODate(rec.date) || !rec.employeeId) return false;
+        const emp = empMap.get(rec.employeeId);
+        if (!emp) return false;
+        return !isAttendanceRecordEligible(rec, emp);
+    });
+}
+
+/**
+ * Safely archives attendance records that fall outside an employee's employment period.
+ * Does NOT silently discard data: invalid records are moved to a backup key in LocalStorage
+ * (ems_attendance_invalid_backup) with a timestamp, and can be restored manually.
+ */
+export function cleanupIneligibleAttendanceRecords() {
+    const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
+    const records = getAllAttendance();
+    const invalid = [];
+    const valid = [];
+
+    for (const rec of records) {
+        const emp = (Array.isArray(employees) ? employees : []).find((e) => e.id === rec?.employeeId) || null;
+        if (emp && rec && isValidISODate(rec.date) && !isAttendanceRecordEligible(rec, emp)) {
+            const hire = getEmployeeHireDate(emp) || 'n/a';
+            const end = getEmployeeEndDate(emp);
+            invalid.push({
+                ...rec,
+                _invalidReason: 'Attendance date ' + rec.date + ' is outside employment period (hireDate: ' + hire + (end ? ', endDate: ' + end : '') + ')',
+                _archivedAt: new Date().toISOString(),
+            });
+        } else {
+            valid.push(rec);
+        }
+    }
+
+    if (invalid.length === 0) {
+        return { archivedCount: 0, backupKey: 'ems_attendance_invalid_backup', archived: [] };
+    }
+
+    const backupKey = 'ems_attendance_invalid_backup';
+    let backup = [];
+    try {
+        const raw = localStorage.getItem(backupKey);
+        backup = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(backup)) backup = [];
+    } catch {
+        backup = [];
+    }
+    backup.push({ archivedAt: new Date().toISOString(), records: invalid });
+    localStorage.setItem(backupKey, JSON.stringify(backup));
+    writeCollection(STORAGE_KEYS.ATTENDANCE, valid);
+
+    logActivity({
+        type: 'warning',
+        module: 'attendance',
+        title: 'Invalid attendance records archived',
+        description: 'Archived ' + invalid.length + ' attendance record(s) that fell outside employee employment dates. Backup key: ' + backupKey + '.',
+    });
+
+    return { archivedCount: invalid.length, backupKey, archived: invalid };
 }
 
 export function validateAttendancePayload(payload, editingId = null) {
