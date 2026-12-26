@@ -39,8 +39,8 @@ export function renderSidebar({
 
     const brandMark = logoUrl
         ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(appName)}" class="h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-slate-200 dark:ring-slate-700" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-           <span style="display:none" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">${icon('building-2', 'h-5 w-5')}</span>`
-        : `<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">${icon('building-2', 'h-5 w-5')}</span>`;
+           <span style="display:none" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">${icon('brand-logo', 'h-5 w-5')}</span>`
+        : `<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">${icon('brand-logo', 'h-5 w-5')}</span>`;
 
     const avatarMark = profilePhoto
         ? `<img src="${escapeHtml(profilePhoto)}" alt="${escapeHtml(displayName)}" class="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700">`
