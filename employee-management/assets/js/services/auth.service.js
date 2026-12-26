@@ -33,7 +33,7 @@ export function getRoleHomePage(role) {
 }
 
 export function createLoginRedirectUrl(returnTo = window.location.href) {
-    const loginUrl = new URL(AUTH_LOGIN_URL);
+    const loginUrl = new URL(AUTH_LOGIN_URL, window.location.origin);
     const returnUrl = new URL(returnTo, window.location.origin);
 
     if (returnUrl.origin !== window.location.origin) {

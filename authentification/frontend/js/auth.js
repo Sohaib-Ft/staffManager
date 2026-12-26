@@ -1,9 +1,8 @@
 import { apiFetch } from './api.js';
 
-const MAIN_APP_ORIGINS = new Set([
-    'http://127.0.0.1:5501',
-]);
-const MAIN_APP_URL = 'http://127.0.0.1:5501/';
+// Accepts the current frontend origin so the app works on any local port.
+const MAIN_APP_ORIGINS = new Set([window.location.origin]);
+const MAIN_APP_URL = `${window.location.origin}/`;
 
 export function clearSessionData() {
     try {

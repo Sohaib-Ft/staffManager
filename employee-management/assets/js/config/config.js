@@ -1,6 +1,6 @@
 export const AUTH_SERVICE_URL = 'http://127.0.0.1:8000';
 export const API_BASE_URL = `${AUTH_SERVICE_URL}/api`;
-export const AUTH_LOGIN_URL = 'http://127.0.0.1:5500/login.html';
+export const AUTH_LOGIN_URL = './login.html';
 
 export const STORAGE_KEYS = {
     EMPLOYEES: 'ems_employees',

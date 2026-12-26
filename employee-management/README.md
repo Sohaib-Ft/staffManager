@@ -83,21 +83,14 @@ php artisan config:clear
 php artisan serve --host 127.0.0.1 --port 8000
 ```
 
-**Terminal 2 — Existing Login UI (`127.0.0.1:5500`):**
-
-```powershell
-cd C:\Users\hp\Desktop\staffManager\authentification\frontend
-php -S 127.0.0.1:5500
-```
-
-**Terminal 3 — Main Application (`127.0.0.1:5501`):**
+**Terminal 2 — Single Frontend for Login + Application (`127.0.0.1:5001`):**
 
 ```powershell
 cd C:\Users\hp\Desktop\staffManager\employee-management
-php -S 127.0.0.1:5501
+php -S 127.0.0.1:5001 router.php
 ```
 
-Open <http://127.0.0.1:5501/>. Unauthenticated visitors are redirected to <http://127.0.0.1:5500/login.html> and returned to the Employee Management System after signing in. The authenticated API role determines whether they reach the Administrator dashboard or Employee area.
+Open <http://127.0.0.1:5001/>. Unauthenticated visitors are redirected to <http://127.0.0.1:5001/login.html> and returned to the Employee Management System after signing in. `router.php` serves both the login UI and the admin app from the same origin, so no second frontend port is needed.
 
 ## Security & Local Storage Scope
 

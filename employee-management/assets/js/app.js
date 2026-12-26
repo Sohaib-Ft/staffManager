@@ -1,5 +1,5 @@
 import { routeByAuthenticatedRole } from './middleware/auth-guard.js';
-import { showSkeleton, showSkeletonError } from './components/skeleton.js';
+import { showSkeleton, showSkeletonError } from './utils/skeleton.js';
 
 const status = document.getElementById('auth-status');
 showSkeleton(status, 'redirect');
