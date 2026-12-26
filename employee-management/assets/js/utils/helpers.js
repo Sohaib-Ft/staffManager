@@ -65,6 +65,30 @@ export function datesOverlap(startA, endA, startB, endB) {
 }
 
 /**
+ * Generates an inclusive array of YYYY-MM-DD strings between startISO and endISO.
+ */
+export function getDateRangeInclusive(startISO, endISO) {
+    if (!startISO || !endISO || endISO < startISO) return [];
+    const [sy, sm, sd] = String(startISO).slice(0, 10).split('-').map(Number);
+    const [ey, em, ed] = String(endISO).slice(0, 10).split('-').map(Number);
+    if ([sy, sm, sd, ey, em, ed].some(Number.isNaN)) return [];
+
+    const startMs = Date.UTC(sy, sm - 1, sd);
+    const endMs = Date.UTC(ey, em - 1, ed);
+    if (endMs < startMs) return [];
+
+    const dates = [];
+    for (let ms = startMs; ms <= endMs; ms += 86400000) {
+        const dt = new Date(ms);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(dt.getUTCDate()).padStart(2, '0');
+        dates.push(`${y}-${m}-${d}`);
+    }
+    return dates;
+}
+
+/**
  * Calculates working hours as a decimal rounded to 2 places from HH:MM strings.
  */
 export function calculateWorkingHours(checkIn, checkOut) {

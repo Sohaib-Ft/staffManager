@@ -1,10 +1,64 @@
 import { STORAGE_KEYS } from '../config/config.js';
-import { calculateWorkingHours, getMonthISO, getTodayISO, toCsvAndDownload } from '../utils/helpers.js';
+import { calculateWorkingHours, getDateRangeInclusive, getMonthISO, getTodayISO, toCsvAndDownload } from '../utils/helpers.js';
 import { generateUniqueId, readCollection, writeCollection } from '../utils/storage.js';
 import { Rules, validateFields } from '../utils/validation.js';
 import { logActivity } from './activity.service.js';
 
-export const ATTENDANCE_STATUSES = ['Present', 'Absent', 'Late', 'Half-day'];
+export const ATTENDANCE_STATUSES = ['Present', 'Absent', 'Late', 'Half-day', 'On Leave'];
+
+function isNonWorkingStatus(status) {
+    return status === 'Absent' || status === 'On Leave';
+}
+
+export function getApprovedLeavesForDate(date) {
+    if (!isValidISODate(date)) return [];
+    return readCollection(STORAGE_KEYS.LEAVES).filter((lv) => (
+        lv && lv.status === 'Approved' && lv.startDate <= date && date <= lv.endDate
+    ));
+}
+
+export function getApprovedLeaveMapForDate(date) {
+    const map = new Map();
+    for (const lv of getApprovedLeavesForDate(date)) {
+        if (lv.employeeId && !map.has(lv.employeeId)) {
+            map.set(lv.employeeId, lv);
+        }
+    }
+    return map;
+}
+
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function isValidISODate(dateStr) {
+    if (typeof dateStr !== 'string' || !ISO_DATE_REGEX.test(dateStr)) return false;
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return (
+        dt.getUTCFullYear() === y
+        && dt.getUTCMonth() === m - 1
+        && dt.getUTCDate() === d
+    );
+}
+
+export function isValidTimeHHMM(timeStr) {
+    return typeof timeStr === 'string' && TIME_HHMM_REGEX.test(timeStr.trim());
+}
+
+export function isEmployeeEligibleOnDate(employee, date) {
+    if (!employee || !employee.id || !isValidISODate(date)) return false;
+    if (employee.status !== 'Active') return false;
+    if (employee.hireDate && isValidISODate(employee.hireDate) && date < employee.hireDate) {
+        return false;
+    }
+    return true;
+}
+
+export function getEligibleEmployeesForDate(date) {
+    if (!isValidISODate(date)) return [];
+    const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
+    return employees.filter((emp) => isEmployeeEligibleOnDate(emp, date));
+}
 
 export function getAllAttendance() {
     return readCollection(STORAGE_KEYS.ATTENDANCE);
@@ -17,20 +71,322 @@ export function getAttendanceEnriched() {
     const empMap = new Map(employees.map((e) => [e.id, e]));
     const deptMap = new Map(departments.map((d) => [d.id, d.name]));
 
-    return records
-        .map((rec) => {
-            const emp = empMap.get(rec.employeeId);
+    const sorted = [...records].sort(
+        (a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id))
+    );
+
+    const seenKeys = new Set();
+    const enriched = [];
+
+    for (const rec of sorted) {
+        if (!rec || !rec.employeeId || !rec.date) continue;
+        const key = `${rec.employeeId}::${rec.date}`;
+        if (seenKeys.has(key)) continue;
+        const emp = empMap.get(rec.employeeId);
+        if (!emp) continue;
+
+        seenKeys.add(key);
+        enriched.push({
+            ...rec,
+            employeeName: `${emp.firstName} ${emp.lastName}`.trim() || 'Unknown Employee',
+            employeePhoto: emp.photo || '',
+            firstName: emp.firstName || '',
+            lastName: emp.lastName || '',
+            jobTitle: emp.jobTitle || '—',
+            departmentId: emp.departmentId || '',
+            departmentName: deptMap.get(emp.departmentId) || 'Unassigned',
+        });
+    }
+
+    return enriched;
+}
+
+/**
+ * Idempotently initializes missing daily attendance records for `date`.
+ * Priority: Approved Leave (`On Leave`) > Default `Absent`.
+ * Existing manually recorded attendance is never overwritten.
+ */
+export function initializeDailyAttendance(date = getTodayISO()) {
+    if (!isValidISODate(date)) {
+        throw new Error('Please provide a valid attendance date (YYYY-MM-DD).');
+    }
+
+    const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
+    const eligible = employees.filter((emp) => isEmployeeEligibleOnDate(emp, date));
+    const eligibleIds = new Set(eligible.map((emp) => emp.id));
+    const approvedLeaveMap = getApprovedLeaveMapForDate(date);
+    const records = getAllAttendance();
+
+    const existingKeys = new Set();
+    let maxNumericId = 0;
+    const idSet = new Set();
+
+    for (const rec of records) {
+        if (rec && rec.employeeId && rec.date) {
+            existingKeys.add(`${rec.employeeId}::${rec.date}`);
+        }
+        if (rec && typeof rec.id === 'string') {
+            idSet.add(rec.id);
+            const match = rec.id.match(/^ATT-(\d+)$/);
+            if (match) {
+                const n = Number.parseInt(match[1], 10);
+                if (n > maxNumericId) maxNumericId = n;
+            }
+        }
+    }
+
+    let upgradedCount = 0;
+    const nextRecords = records.map((rec) => {
+        if (!rec || rec.date !== date || !eligibleIds.has(rec.employeeId)) {
+            return rec;
+        }
+        const approvedLeave = approvedLeaveMap.get(rec.employeeId);
+        const isUpgradableAbsent = rec.status === 'Absent'
+            && !rec.checkIn
+            && !rec.checkOut
+            && rec.initializedBy !== 'admin';
+
+        if (approvedLeave && isUpgradableAbsent) {
+            upgradedCount += 1;
             return {
                 ...rec,
-                employeeName: emp ? `${emp.firstName} ${emp.lastName}` : 'Unknown Employee',
-                employeePhoto: emp?.photo || '',
-                firstName: emp?.firstName || '',
-                lastName: emp?.lastName || '',
-                departmentId: emp?.departmentId || '',
-                departmentName: emp ? (deptMap.get(emp.departmentId) || 'Unassigned') : 'Unassigned',
+                status: 'On Leave',
+                workingHours: 0,
+                notes: rec.notes && rec.notes !== 'Unplanned absence' ? rec.notes : `Approved ${approvedLeave.leaveType}`,
+                leaveId: approvedLeave.id,
+                previousStatus: 'Absent',
+                initializedBy: 'leave-sync',
             };
-        })
-        .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+        }
+        return rec;
+    });
+
+    const created = [];
+    let nextSeq = maxNumericId + 1;
+
+    for (const emp of eligible) {
+        const key = `${emp.id}::${date}`;
+        if (existingKeys.has(key)) continue;
+
+        let candidateId = `ATT-${String(nextSeq).padStart(4, '0')}`;
+        while (idSet.has(candidateId)) {
+            nextSeq += 1;
+            candidateId = `ATT-${String(nextSeq).padStart(4, '0')}`;
+        }
+        idSet.add(candidateId);
+        nextSeq += 1;
+
+        existingKeys.add(key);
+        const approvedLeave = approvedLeaveMap.get(emp.id);
+
+        if (approvedLeave) {
+            created.push({
+                id: candidateId,
+                employeeId: emp.id,
+                date,
+                checkIn: '',
+                checkOut: '',
+                workingHours: 0,
+                status: 'On Leave',
+                notes: `Approved ${approvedLeave.leaveType}`,
+                leaveId: approvedLeave.id,
+                initializedBy: 'leave-sync',
+            });
+        } else {
+            created.push({
+                id: candidateId,
+                employeeId: emp.id,
+                date,
+                checkIn: '',
+                checkOut: '',
+                workingHours: 0,
+                status: 'Absent',
+                notes: '',
+                initializedBy: 'auto',
+            });
+        }
+    }
+
+    const onLeaveCreatedCount = created.filter((r) => r.status === 'On Leave').length;
+    const absentCreatedCount = created.length - onLeaveCreatedCount;
+
+    if (created.length > 0 || upgradedCount > 0) {
+        writeCollection(STORAGE_KEYS.ATTENDANCE, [...created, ...nextRecords]);
+        if (created.length > 0) {
+            logActivity({
+                type: 'info',
+                module: 'attendance',
+                title: 'Daily attendance initialized',
+                description: `Initialized ${created.length} record(s) for ${date} (${absentCreatedCount} Absent, ${onLeaveCreatedCount} On Leave).`,
+            });
+        }
+    }
+
+    return {
+        date,
+        eligibleCount: eligible.length,
+        createdCount: created.length,
+        absentCreatedCount,
+        onLeaveCreatedCount,
+        upgradedCount,
+        existingCount: eligible.length - created.length,
+    };
+}
+
+/**
+ * Ensures all Approved leaves in `ems_leaves` are reflected as `On Leave` in `ems_attendance`
+ * for every covered date without ever overwriting Present, Late, Half-day, or conflicting records.
+ */
+export function syncAllApprovedLeavesToAttendance({ employeeId = null } = {}) {
+    const approvedLeaves = readCollection(STORAGE_KEYS.LEAVES).filter((lv) => (
+        lv
+        && lv.status === 'Approved'
+        && (!employeeId || lv.employeeId === employeeId)
+        && isValidISODate(lv.startDate)
+        && isValidISODate(lv.endDate)
+        && lv.startDate <= lv.endDate
+    ));
+
+    if (!approvedLeaves.length) {
+        return { createdCount: 0, upgradedCount: 0 };
+    }
+
+    const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
+    const empMap = new Map(employees.map((e) => [e.id, e]));
+    const records = getAllAttendance();
+
+    const indexByKey = new Map();
+    let maxNumericId = 0;
+    const idSet = new Set();
+
+    for (let i = 0; i < records.length; i += 1) {
+        const rec = records[i];
+        if (!rec) continue;
+        if (rec.employeeId && rec.date) {
+            const key = `${rec.employeeId}::${rec.date}`;
+            if (!indexByKey.has(key)) indexByKey.set(key, i);
+        }
+        if (typeof rec.id === 'string') {
+            idSet.add(rec.id);
+            const match = rec.id.match(/^ATT-(\d+)$/);
+            if (match) {
+                const n = Number.parseInt(match[1], 10);
+                if (n > maxNumericId) maxNumericId = n;
+            }
+        }
+    }
+
+    const nextRecords = [...records];
+    const created = [];
+    let upgradedCount = 0;
+    let nextSeq = maxNumericId + 1;
+
+    for (const lv of approvedLeaves) {
+        const emp = empMap.get(lv.employeeId);
+        if (!emp) continue;
+
+        const dates = getDateRangeInclusive(lv.startDate, lv.endDate);
+        const defaultNote = `Approved ${lv.leaveType}`;
+
+        for (const date of dates) {
+            if (emp.hireDate && isValidISODate(emp.hireDate) && date < emp.hireDate) continue;
+
+            const key = `${lv.employeeId}::${date}`;
+            const existingIdx = indexByKey.get(key);
+
+            if (existingIdx === undefined) {
+                let candidateId = `ATT-${String(nextSeq).padStart(4, '0')}`;
+                while (idSet.has(candidateId)) {
+                    nextSeq += 1;
+                    candidateId = `ATT-${String(nextSeq).padStart(4, '0')}`;
+                }
+                idSet.add(candidateId);
+                nextSeq += 1;
+
+                indexByKey.set(key, -1);
+                created.push({
+                    id: candidateId,
+                    employeeId: lv.employeeId,
+                    date,
+                    checkIn: '',
+                    checkOut: '',
+                    workingHours: 0,
+                    status: 'On Leave',
+                    notes: defaultNote,
+                    leaveId: lv.id,
+                    initializedBy: 'leave-sync',
+                });
+                continue;
+            }
+
+            if (existingIdx < 0) continue;
+
+            const existing = nextRecords[existingIdx];
+            const isUpgradableAbsent = existing.status === 'Absent'
+                && !existing.checkIn
+                && !existing.checkOut
+                && existing.initializedBy !== 'admin';
+
+            if (isUpgradableAbsent) {
+                upgradedCount += 1;
+                nextRecords[existingIdx] = {
+                    ...existing,
+                    checkIn: '',
+                    checkOut: '',
+                    workingHours: 0,
+                    status: 'On Leave',
+                    notes: existing.notes && existing.notes !== 'Unplanned absence' ? existing.notes : defaultNote,
+                    leaveId: lv.id,
+                    previousStatus: 'Absent',
+                    initializedBy: 'leave-sync',
+                };
+            }
+        }
+    }
+
+    if (created.length > 0 || upgradedCount > 0) {
+        writeCollection(STORAGE_KEYS.ATTENDANCE, [...created, ...nextRecords]);
+    }
+
+    return { createdCount: created.length, upgradedCount };
+}
+
+/**
+ * Returns enriched daily attendance rows for `date`, filtered to eligible employees
+ * (plus any historical record on `date` for employees that still exist in ems_employees).
+ */
+export function getDailyAttendanceRecords(date = getTodayISO()) {
+    if (!isValidISODate(date)) return [];
+
+    const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
+    const departments = readCollection(STORAGE_KEYS.DEPARTMENTS);
+    const empMap = new Map(employees.map((e) => [e.id, e]));
+    const deptMap = new Map(departments.map((d) => [d.id, d.name]));
+
+    const seenEmployees = new Set();
+    const rows = [];
+
+    for (const rec of getAllAttendance()) {
+        if (rec.date !== date) continue;
+        if (seenEmployees.has(rec.employeeId)) continue;
+        const emp = empMap.get(rec.employeeId);
+        if (!emp) continue;
+
+        seenEmployees.add(rec.employeeId);
+        rows.push({
+            ...rec,
+            employeeName: `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Unknown Employee',
+            employeePhoto: emp.photo || '',
+            firstName: emp.firstName || '',
+            lastName: emp.lastName || '',
+            jobTitle: emp.jobTitle || '—',
+            departmentId: emp.departmentId || '',
+            departmentName: deptMap.get(emp.departmentId) || 'Unassigned',
+            employeeStatus: emp.status,
+        });
+    }
+
+    return rows.sort((a, b) => String(a.employeeId).localeCompare(String(b.employeeId), undefined, { numeric: true }));
 }
 
 export function validateAttendancePayload(payload, editingId = null) {
@@ -40,11 +396,36 @@ export function validateAttendancePayload(payload, editingId = null) {
         { field: 'status', label: 'Attendance status', value: payload.status, checks: [Rules.required] },
     ]);
 
-    if (payload.status !== 'Absent') {
-        if (!payload.checkIn) {
-            errors.checkIn = 'Check-in time is required unless status is Absent.';
+    if (payload.date && !isValidISODate(payload.date)) {
+        errors.date = 'Attendance date must be a valid YYYY-MM-DD date.';
+    }
+
+    if (payload.status && !ATTENDANCE_STATUSES.includes(payload.status)) {
+        errors.status = 'Invalid attendance status.';
+    }
+
+    const employee = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === payload.employeeId);
+    if (payload.employeeId && !employee) {
+        errors.employeeId = 'Selected employee does not exist.';
+    } else if (employee && payload.date && isValidISODate(payload.date) && employee.hireDate && payload.date < employee.hireDate) {
+        errors.date = `Date cannot be earlier than employee hire date (${employee.hireDate}).`;
+    }
+
+    const checkIn = String(payload.checkIn || '').trim();
+    const checkOut = String(payload.checkOut || '').trim();
+
+    if (checkIn && !isValidTimeHHMM(checkIn)) {
+        errors.checkIn = 'Check-in must be a valid HH:MM time (00:00–23:59).';
+    }
+    if (checkOut && !isValidTimeHHMM(checkOut)) {
+        errors.checkOut = 'Check-out must be a valid HH:MM time (00:00–23:59).';
+    }
+
+    if (!isNonWorkingStatus(payload.status)) {
+        if (checkOut && !checkIn) {
+            errors.checkIn = 'Check-in time is required when a check-out time is entered.';
         }
-        if (payload.checkIn && payload.checkOut && calculateWorkingHours(payload.checkIn, payload.checkOut) <= 0) {
+        if (checkIn && checkOut && !errors.checkIn && !errors.checkOut && calculateWorkingHours(checkIn, checkOut) <= 0) {
             errors.checkOut = 'Check-out time must be later than check-in time.';
         }
     }
@@ -71,10 +452,10 @@ export function createAttendance(payload) {
     }
 
     const records = getAllAttendance();
-    const isAbsent = payload.status === 'Absent';
-    const checkIn = isAbsent ? '' : String(payload.checkIn || '');
-    const checkOut = isAbsent ? '' : String(payload.checkOut || '');
-    const workingHours = isAbsent ? 0 : calculateWorkingHours(checkIn, checkOut);
+    const nonWorking = isNonWorkingStatus(payload.status);
+    const checkIn = nonWorking ? '' : String(payload.checkIn || '').trim();
+    const checkOut = nonWorking ? '' : String(payload.checkOut || '').trim();
+    const workingHours = nonWorking ? 0 : Math.max(0, calculateWorkingHours(checkIn, checkOut));
 
     const record = {
         id: generateUniqueId('ATT', records, 4),
@@ -85,17 +466,20 @@ export function createAttendance(payload) {
         workingHours,
         status: payload.status,
         notes: String(payload.notes || '').trim(),
+        ...(payload.leaveId ? { leaveId: payload.leaveId } : {}),
+        initializedBy: 'admin',
     };
 
     writeCollection(STORAGE_KEYS.ATTENDANCE, [record, ...records]);
 
     const emp = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === record.employeeId);
-    const empName = emp ? `${emp.firstName} ${emp.lastName}` : record.employeeId;
+    const empName = emp ? `${emp.firstName} ${emp.lastName}`.trim() : record.employeeId;
     logActivity({
         type: 'info',
         module: 'attendance',
         title: 'Attendance recorded',
         description: `Marked ${empName} as ${record.status} on ${record.date}.`,
+        employeeId: record.employeeId,
     });
 
     return record;
@@ -115,10 +499,11 @@ export function updateAttendance(id, payload) {
         throw err;
     }
 
-    const isAbsent = payload.status === 'Absent';
-    const checkIn = isAbsent ? '' : String(payload.checkIn || '');
-    const checkOut = isAbsent ? '' : String(payload.checkOut || '');
-    const workingHours = isAbsent ? 0 : calculateWorkingHours(checkIn, checkOut);
+    const nonWorking = isNonWorkingStatus(payload.status);
+    const preserveTimes = Boolean(payload.preserveTimes);
+    const checkIn = nonWorking && !preserveTimes ? '' : String(payload.checkIn || '').trim();
+    const checkOut = nonWorking && !preserveTimes ? '' : String(payload.checkOut || '').trim();
+    const workingHours = nonWorking ? 0 : Math.max(0, calculateWorkingHours(checkIn, checkOut));
 
     const updated = {
         ...records[index],
@@ -129,7 +514,11 @@ export function updateAttendance(id, payload) {
         workingHours,
         status: payload.status,
         notes: String(payload.notes || '').trim(),
+        initializedBy: 'admin',
     };
+    if (payload.status !== 'On Leave') {
+        delete updated.leaveId;
+    }
 
     const next = [...records];
     next[index] = updated;
@@ -140,9 +529,90 @@ export function updateAttendance(id, payload) {
         module: 'attendance',
         title: 'Attendance updated',
         description: `Updated attendance ${updated.id} (${updated.date}) to ${updated.status}.`,
+        employeeId: updated.employeeId,
     });
 
     return updated;
+}
+
+/**
+ * Applies a bulk status update for the given eligible employee IDs on `date`.
+ * Preserves existing check-in, check-out, and notes unless `clearTimes: true`.
+ * Preserves approved `On Leave` records unless `preserveOnLeave: false`.
+ */
+export function bulkUpdateDailyAttendance(date, employeeIds, targetStatus, { clearTimes = false, preserveOnLeave = true } = {}) {
+    if (!isValidISODate(date)) {
+        throw new Error('Please provide a valid date (YYYY-MM-DD).');
+    }
+    if (!ATTENDANCE_STATUSES.includes(targetStatus)) {
+        throw new Error('Invalid target attendance status.');
+    }
+    if (!Array.isArray(employeeIds) || employeeIds.length === 0) {
+        throw new Error('Select at least one employee to update.');
+    }
+
+    // Ensure every eligible employee has a record on `date` first.
+    initializeDailyAttendance(date);
+
+    const eligibleSet = new Set(getEligibleEmployeesForDate(date).map((e) => e.id));
+    const targetSet = new Set(employeeIds.filter((id) => eligibleSet.has(id)));
+    if (targetSet.size === 0) {
+        throw new Error('No eligible employees were selected for this date.');
+    }
+
+    const approvedLeaveMap = getApprovedLeaveMapForDate(date);
+    const records = getAllAttendance();
+    let updatedCount = 0;
+    let skippedOnLeaveCount = 0;
+
+    const nextRecords = records.map((rec) => {
+        if (rec.date !== date || !targetSet.has(rec.employeeId)) {
+            return rec;
+        }
+        const isProtectedOnLeave = preserveOnLeave
+            && targetStatus !== 'On Leave'
+            && (rec.status === 'On Leave' || (approvedLeaveMap.has(rec.employeeId) && targetStatus === 'Absent'));
+        if (isProtectedOnLeave) {
+            skippedOnLeaveCount += 1;
+            return rec;
+        }
+
+        updatedCount += 1;
+        const nextCheckIn = clearTimes ? '' : (rec.checkIn || '');
+        const nextCheckOut = clearTimes ? '' : (rec.checkOut || '');
+        const nextHours = isNonWorkingStatus(targetStatus) || clearTimes
+            ? 0
+            : Math.max(0, calculateWorkingHours(nextCheckIn, nextCheckOut));
+
+        const updatedRec = {
+            ...rec,
+            status: targetStatus,
+            checkIn: nextCheckIn,
+            checkOut: nextCheckOut,
+            workingHours: nextHours,
+            initializedBy: 'admin',
+        };
+        if (targetStatus !== 'On Leave') {
+            delete updatedRec.leaveId;
+        }
+        return updatedRec;
+    });
+
+    writeCollection(STORAGE_KEYS.ATTENDANCE, nextRecords);
+
+    logActivity({
+        type: targetStatus === 'Absent' ? 'warning' : 'success',
+        module: 'attendance',
+        title: `Bulk attendance: ${targetStatus}`,
+        description: `Marked ${updatedCount} employee(s) as ${targetStatus} for ${date}${skippedOnLeaveCount ? ` (${skippedOnLeaveCount} On Leave preserved)` : ''}.`,
+    });
+
+    return {
+        date,
+        status: targetStatus,
+        updatedCount,
+        skippedOnLeaveCount,
+    };
 }
 
 export function deleteAttendance(id) {
@@ -159,21 +629,26 @@ export function deleteAttendance(id) {
         module: 'attendance',
         title: 'Attendance deleted',
         description: `Deleted attendance record ${target.id} (${target.date}).`,
+        employeeId: target.employeeId,
     });
 }
 
 export function getDailyAttendanceSummary(date = getTodayISO()) {
-    const records = getAllAttendance().filter((r) => r.date === date);
-    const activeEmployees = readCollection(STORAGE_KEYS.EMPLOYEES).filter((e) => e.status === 'Active');
+    const records = getDailyAttendanceRecords(date);
+    const eligibleEmployees = getEligibleEmployeesForDate(date);
+    const recordEmpIds = new Set(records.map((r) => r.employeeId));
 
     const counts = {
         date,
+        totalEmployees: records.length,
         totalRecorded: records.length,
-        activeWorkforce: activeEmployees.length,
+        activeWorkforce: eligibleEmployees.length,
+        notMarked: eligibleEmployees.filter((e) => !recordEmpIds.has(e.id)).length,
         Present: 0,
         Late: 0,
         'Half-day': 0,
         Absent: 0,
+        'On Leave': 0,
         totalHours: 0,
     };
 
@@ -202,6 +677,7 @@ export function getMonthlyAttendanceSummary(monthISO = getMonthISO()) {
         Late: 0,
         'Half-day': 0,
         Absent: 0,
+        'On Leave': 0,
         totalHours: 0,
     };
 
@@ -216,11 +692,12 @@ export function getMonthlyAttendanceSummary(monthISO = getMonthISO()) {
             const emp = empMap.get(rec.employeeId);
             byEmployee.set(rec.employeeId, {
                 employeeId: rec.employeeId,
-                employeeName: emp ? `${emp.firstName} ${emp.lastName}` : rec.employeeId,
+                employeeName: emp ? `${emp.firstName} ${emp.lastName}`.trim() : rec.employeeId,
                 Present: 0,
                 Late: 0,
                 'Half-day': 0,
                 Absent: 0,
+                'On Leave': 0,
                 totalHours: 0,
                 daysLogged: 0,
             });
@@ -245,6 +722,7 @@ export function exportAttendanceToCsv(records = getAttendanceEnriched()) {
         'Employee ID',
         'Employee Name',
         'Department',
+        'Job Title',
         'Date',
         'Check-in',
         'Check-out',
@@ -258,6 +736,7 @@ export function exportAttendanceToCsv(records = getAttendanceEnriched()) {
         r.employeeId,
         r.employeeName,
         r.departmentName,
+        r.jobTitle || '',
         r.date,
         r.checkIn || '',
         r.checkOut || '',
@@ -267,4 +746,198 @@ export function exportAttendanceToCsv(records = getAttendanceEnriched()) {
     ]);
 
     toCsvAndDownload(`attendance-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+}
+
+function getCurrentTimeHHMM() {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+export function getEmployeeAttendance(employeeId) {
+    if (!employeeId) return [];
+    return getAllAttendance()
+        .filter((rec) => rec.employeeId === employeeId)
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+}
+
+export function getEmployeeAttendanceSummary(employeeId, records = getEmployeeAttendance(employeeId)) {
+    const summary = {
+        totalRecords: records.length,
+        Present: 0,
+        Absent: 0,
+        Late: 0,
+        'Half-day': 0,
+        'On Leave': 0,
+        totalHours: 0,
+    };
+
+    for (const r of records) {
+        if (summary[r.status] !== undefined) {
+            summary[r.status] += 1;
+        }
+        summary.totalHours += Number(r.workingHours) || 0;
+    }
+
+    summary.totalHours = Math.round(summary.totalHours * 100) / 100;
+    return summary;
+}
+
+export function getTodayEmployeeAttendance(employeeId, date = getTodayISO()) {
+    if (!employeeId) return null;
+    return getAllAttendance().find((rec) => rec.employeeId === employeeId && rec.date === date) || null;
+}
+
+export function clockInEmployee(employeeId, checkInTime = getCurrentTimeHHMM()) {
+    const emp = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === employeeId);
+    if (!emp) {
+        throw new Error('Employee profile not found.');
+    }
+
+    const today = getTodayISO();
+    const records = getAllAttendance();
+    const existingIndex = records.findIndex((rec) => rec.employeeId === employeeId && rec.date === today);
+    const timeStr = String(checkInTime || getCurrentTimeHHMM()).trim();
+
+    if (!isValidTimeHHMM(timeStr)) {
+        throw new Error('Invalid check-in time.');
+    }
+
+    const empName = `${emp.firstName} ${emp.lastName}`.trim();
+
+    if (existingIndex !== -1) {
+        const existing = records[existingIndex];
+        // Allow self clock-in only if today's record is an untouched auto-initialized Absent placeholder.
+        const isAutoPlaceholder = existing.initializedBy === 'auto'
+            && existing.status === 'Absent'
+            && !existing.checkIn
+            && !existing.checkOut;
+
+        if (!isAutoPlaceholder) {
+            throw new Error(`Attendance is already recorded for today (${today}).`);
+        }
+
+        const updated = {
+            ...existing,
+            checkIn: timeStr,
+            checkOut: '',
+            workingHours: 0,
+            status: 'Present',
+            notes: existing.notes || 'Self-service clock-in',
+            source: 'self',
+            initializedBy: 'self',
+        };
+        const next = [...records];
+        next[existingIndex] = updated;
+        writeCollection(STORAGE_KEYS.ATTENDANCE, next);
+
+        logActivity({
+            type: 'success',
+            module: 'attendance',
+            title: 'Clocked in',
+            description: `${empName} (${emp.id}) clocked in at ${updated.checkIn} on ${today}.`,
+            actor: empName || 'Employee',
+            employeeId,
+        });
+
+        return updated;
+    }
+
+    const record = {
+        id: generateUniqueId('ATT', records, 4),
+        employeeId,
+        date: today,
+        checkIn: timeStr,
+        checkOut: '',
+        workingHours: 0,
+        status: 'Present',
+        notes: 'Self-service clock-in',
+        source: 'self',
+        initializedBy: 'self',
+    };
+
+    writeCollection(STORAGE_KEYS.ATTENDANCE, [record, ...records]);
+
+    logActivity({
+        type: 'success',
+        module: 'attendance',
+        title: 'Clocked in',
+        description: `${empName} (${emp.id}) clocked in at ${record.checkIn} on ${today}.`,
+        actor: empName || 'Employee',
+        employeeId,
+    });
+
+    return record;
+}
+
+export function clockOutEmployee(employeeId, checkOutTime = getCurrentTimeHHMM()) {
+    const emp = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === employeeId);
+    if (!emp) {
+        throw new Error('Employee profile not found.');
+    }
+
+    const today = getTodayISO();
+    const records = getAllAttendance();
+    const index = records.findIndex((rec) => rec.employeeId === employeeId && rec.date === today);
+    if (index === -1) {
+        throw new Error('No clock-in record found for today. Please clock in first.');
+    }
+
+    const current = records[index];
+    if (isNonWorkingStatus(current.status)) {
+        throw new Error(`Cannot clock out on an ${current.status} attendance record.`);
+    }
+    if (!current.checkIn) {
+        throw new Error('Cannot clock out without a valid check-in time.');
+    }
+    if (current.checkOut) {
+        throw new Error(`Already clocked out today at ${current.checkOut}.`);
+    }
+
+    const outTime = String(checkOutTime || getCurrentTimeHHMM()).trim();
+    if (!isValidTimeHHMM(outTime)) {
+        throw new Error('Invalid check-out time.');
+    }
+
+    const workingHours = calculateWorkingHours(current.checkIn, outTime);
+    if (workingHours <= 0) {
+        throw new Error('Check-out time must be later than your check-in time.');
+    }
+
+    const updated = {
+        ...current,
+        checkOut: outTime,
+        workingHours,
+    };
+
+    const next = [...records];
+    next[index] = updated;
+    writeCollection(STORAGE_KEYS.ATTENDANCE, next);
+
+    const empName = `${emp.firstName} ${emp.lastName}`.trim();
+    logActivity({
+        type: 'info',
+        module: 'attendance',
+        title: 'Clocked out',
+        description: `${empName} (${emp.id}) clocked out at ${outTime} (${workingHours}h) on ${today}.`,
+        actor: empName || 'Employee',
+        employeeId,
+    });
+
+    return updated;
+}
+
+export function exportEmployeeAttendanceToCsv(employee, records = getEmployeeAttendance(employee?.id)) {
+    const empName = `${employee?.firstName || ''} ${employee?.lastName || ''}`.trim();
+    const headers = ['Attendance ID', 'Date', 'Check-in', 'Check-out', 'Working Hours', 'Status', 'Notes'];
+    const rows = records.map((r) => [
+        r.id,
+        r.date,
+        r.checkIn || '',
+        r.checkOut || '',
+        r.workingHours,
+        r.status,
+        r.notes || '',
+    ]);
+    toCsvAndDownload(`my-attendance-${employee?.id || 'employee'}-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    return empName;
 }

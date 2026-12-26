@@ -3,6 +3,7 @@ import { confirmDialog } from '../../components/modal.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../../config/config.js';
 import { logActivity } from '../../services/activity.service.js';
+import { syncAllApprovedLeavesToAttendance } from '../../services/attendance.service.js';
 import { getSettings, updateSettings } from '../../services/settings.service.js';
 import { downloadJsonFile, escapeHtml } from '../../utils/helpers.js';
 import { icon } from '../../utils/icons.js';
@@ -349,6 +350,7 @@ function bindEvents() {
             writeCollection(STORAGE_KEYS.ATTENDANCE, payload.attendance);
             writeCollection(STORAGE_KEYS.LEAVES, payload.leaves);
             writeCollection(STORAGE_KEYS.ACTIVITIES, Array.isArray(payload.activities) ? payload.activities : []);
+            syncAllApprovedLeavesToAttendance();
             if (payload.settings && typeof payload.settings === 'object') {
                 updateSettings(payload.settings);
             }

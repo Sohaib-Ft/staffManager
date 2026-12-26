@@ -69,3 +69,36 @@ export const ADMIN_NAV_ITEMS = [
         icon: 'settings',
     },
 ];
+
+export const EMPLOYEE_NAV_ITEMS = [
+    {
+        id: 'dashboard',
+        label: 'Dashboard',
+        href: 'index.html',
+        icon: 'layout-dashboard',
+    },
+    {
+        id: 'attendance',
+        label: 'Attendance',
+        href: 'attendance.html',
+        icon: 'clock',
+    },
+    {
+        id: 'leaves',
+        label: 'Leaves',
+        href: 'leaves.html',
+        icon: 'calendar-days',
+    },
+    {
+        id: 'reports',
+        label: 'Reports',
+        href: 'reports.html',
+        icon: 'bar-chart-3',
+    },
+    {
+        id: 'settings',
+        label: 'Settings',
+        href: 'settings.html',
+        icon: 'settings',
+    },
+];

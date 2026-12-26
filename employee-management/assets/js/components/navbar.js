@@ -1,33 +1,69 @@
 import { STORAGE_KEYS } from '../config/config.js';
-import { getAllActivities } from '../services/activity.service.js';
+import { getAllActivities, getEmployeeActivities } from '../services/activity.service.js';
 import { formatRelativeTime } from '../utils/formatters.js';
 import { escapeHtml, getInitials } from '../utils/helpers.js';
-import { renderGlobalSearch } from './search.js';
 import { icon } from '../utils/icons.js';
 import { readCollection } from '../utils/storage.js';
+import { renderGlobalSearch } from './search.js';
 
-// Renders the shared administration topbar and its controls.
+// Renders the shared administration or employee topbar and its controls.
 export function renderNavbar({
     title = 'Dashboard',
     breadcrumbs = [],
+    portal = 'admin',
     searchView = 'dashboard',
     searchValue = '',
     settings,
     user,
+    employee = null,
 }) {
+    const isEmployeePortal = portal === 'employee';
     const isDark = settings?.theme === 'dark';
     const isCollapsed = Boolean(settings?.sidebarCollapsed);
-    const displayName = settings?.adminProfile?.displayName || user?.name || 'Administrator';
-    const profilePhoto = settings?.adminProfile?.photo || '';
-    const roleLabel = settings?.adminProfile?.title || 'Administrator';
 
-    const pendingLeaves = readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.status === 'Pending');
-    const recentActivities = getAllActivities().slice(0, 5);
-    const notifCount = pendingLeaves.length;
+    const employeeFullName = employee ? `${employee.firstName || ''} ${employee.lastName || ''}`.trim() : '';
+    const displayName = isEmployeePortal
+        ? (employeeFullName || user?.name || 'Employee')
+        : (settings?.adminProfile?.displayName || user?.name || 'Administrator');
+    const profilePhoto = isEmployeePortal
+        ? (employee?.photo || '')
+        : (settings?.adminProfile?.photo || '');
+    const roleLabel = isEmployeePortal
+        ? (employee?.jobTitle || 'Employee')
+        : (settings?.adminProfile?.title || 'Administrator');
+
+    const rootCrumbLabel = isEmployeePortal ? 'Employee' : 'Admin';
+    const rootCrumbHref = isEmployeePortal ? 'index.html' : 'dashboard.html';
+
+    let notifCount = 0;
+    let notifHeaderRight = '<span class="text-xs text-slate-400">All caught up</span>';
+    let recentActivities = [];
+
+    if (isEmployeePortal) {
+        if (employee) {
+            const ownLeaves = readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.employeeId === employee.id);
+            const reviewedCount = ownLeaves.filter((l) => l.status === 'Approved' || l.status === 'Rejected').length;
+            const pendingCount = ownLeaves.filter((l) => l.status === 'Pending').length;
+            notifCount = pendingCount;
+            if (pendingCount > 0) {
+                notifHeaderRight = `<a href="leaves.html?status=Pending" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${pendingCount} pending</a>`;
+            } else if (reviewedCount > 0) {
+                notifHeaderRight = `<a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${reviewedCount} reviewed</a>`;
+            }
+            recentActivities = getEmployeeActivities(employee).slice(0, 5);
+        }
+    } else {
+        const pendingLeaves = readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.status === 'Pending');
+        notifCount = pendingLeaves.length;
+        if (notifCount > 0) {
+            notifHeaderRight = `<a href="leaves.html?status=Pending" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${notifCount} pending leave${notifCount > 1 ? 's' : ''}</a>`;
+        }
+        recentActivities = getAllActivities().slice(0, 5);
+    }
 
     const breadcrumbHtml = breadcrumbs.length
         ? `<nav class="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex dark:text-slate-400" aria-label="Breadcrumb">
-            <a href="dashboard.html" class="hover:text-slate-900 dark:hover:text-slate-200">Admin</a>
+            <a href="${escapeHtml(rootCrumbHref)}" class="hover:text-slate-900 dark:hover:text-slate-200">${escapeHtml(rootCrumbLabel)}</a>
             ${breadcrumbs.map((crumb, index) => {
                 const isLast = index === breadcrumbs.length - 1;
                 return `
@@ -87,7 +123,7 @@ export function renderNavbar({
                     <div id="notifications-menu" class="hidden absolute right-0 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                             <span class="text-xs font-semibold text-slate-900 dark:text-slate-100">Notifications</span>
-                            ${notifCount > 0 ? `<a href="leaves.html?status=Pending" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${notifCount} pending leave${notifCount > 1 ? 's' : ''}</a>` : '<span class="text-xs text-slate-400">All caught up</span>'}
+                            ${notifHeaderRight}
                         </div>
                         <div class="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
                             ${recentActivities.length ? recentActivities.map((act) => `
@@ -110,7 +146,7 @@ export function renderNavbar({
                         ${avatarHtml}
                         <span class="hidden text-left sm:block">
                             <span class="block max-w-[120px] truncate text-xs font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(displayName)}</span>
-                            <span class="block text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(roleLabel)}</span>
+                            <span class="block max-w-[120px] truncate text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(roleLabel)}</span>
                         </span>
                         ${icon('chevron-down', 'hidden h-3.5 w-3.5 text-slate-400 sm:block')}
                     </button>
@@ -121,7 +157,7 @@ export function renderNavbar({
                         </div>
                         <a href="settings.html#profile" class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">
                             ${icon('settings', 'h-3.5 w-3.5 text-slate-400')}
-                            <span>Profile & Settings</span>
+                            <span>Profile &amp; Settings</span>
                         </a>
                         <button type="button" data-action="logout" class="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40">
                             ${icon('log-out', 'h-3.5 w-3.5')}

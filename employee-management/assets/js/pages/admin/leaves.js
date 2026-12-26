@@ -1,5 +1,6 @@
 import { renderDataTable } from '../../components/data-table.js';
 import { initAdminPage } from '../../components/layout.js';
+import { approveLeaveWithConflictPrompt } from '../../components/leave-approval.js';
 import { setGlobalSearchValue } from '../../components/search.js';
 import { closeModal, openModal } from '../../components/modal.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
@@ -202,12 +203,26 @@ function openLeaveDetailModal(leave) {
         bodyHtml,
         footerHtml,
         onMount: (root) => {
-            const handleDecision = (decision) => {
+            const handleApprove = () => {
+                const note = root.querySelector('#leave-review-note')?.value || '';
+                closeModal();
+                approveLeaveWithConflictPrompt({
+                    leave,
+                    reviewNote: note,
+                    reviewerName: getAdminReviewerName(),
+                    onSuccess: () => {
+                        pageContext?.refreshShell?.();
+                        renderPage();
+                    },
+                });
+            };
+
+            const handleReject = () => {
                 const note = root.querySelector('#leave-review-note')?.value || '';
                 try {
-                    reviewLeaveRequest(leave.id, decision, note, getAdminReviewerName());
+                    reviewLeaveRequest(leave.id, 'Rejected', note, getAdminReviewerName());
                     closeModal();
-                    toastSuccess(`Leave request ${leave.id} ${decision.toLowerCase()}.`);
+                    toastSuccess(`Leave request ${leave.id} rejected.`);
                     pageContext?.refreshShell?.();
                     renderPage();
                 } catch (err) {
@@ -215,8 +230,8 @@ function openLeaveDetailModal(leave) {
                 }
             };
 
-            root.querySelector('#modal-approve-leave')?.addEventListener('click', () => handleDecision('Approved'));
-            root.querySelector('#modal-reject-leave')?.addEventListener('click', () => handleDecision('Rejected'));
+            root.querySelector('#modal-approve-leave')?.addEventListener('click', handleApprove);
+            root.querySelector('#modal-reject-leave')?.addEventListener('click', handleReject);
         },
     });
 }
@@ -517,15 +532,16 @@ function bindEvents(all, filtered) {
 
     host?.querySelectorAll('[data-leave-approve]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const id = btn.getAttribute('data-leave-approve');
-            try {
-                reviewLeaveRequest(id, 'Approved', '', getAdminReviewerName());
-                toastSuccess(`Leave request ${id} approved.`);
-                pageContext?.refreshShell?.();
-                renderPage();
-            } catch (err) {
-                toastError(err.message);
-            }
+            const lv = leaveMap.get(btn.getAttribute('data-leave-approve'));
+            if (!lv) return;
+            approveLeaveWithConflictPrompt({
+                leave: lv,
+                reviewerName: getAdminReviewerName(),
+                onSuccess: () => {
+                    pageContext?.refreshShell?.();
+                    renderPage();
+                },
+            });
         });
     });
 

@@ -29,6 +29,7 @@ export function renderDataTable(container, {
     sortDir = 'asc',
     page = 1,
     pageSize = 10,
+    pageSizeOptions = [10, 25, 50, 100],
     totalItems = rows.length,
     onSort = null,
     onPageChange = null,
@@ -49,8 +50,9 @@ export function renderDataTable(container, {
 
     const headerHtml = columns.map((col) => {
         const alignClass = col.align === 'right' ? 'text-right' : 'text-left';
+        const labelMarkup = typeof col.headerHtml === 'string' ? col.headerHtml : escapeHtml(col.label);
         if (!col.sortable) {
-            return `<th scope="col" class="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${alignClass} ${col.headerClass || ''}">${escapeHtml(col.label)}</th>`;
+            return `<th scope="col" class="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${alignClass} ${col.headerClass || ''}">${labelMarkup}</th>`;
         }
         const isActive = sortKey === col.key;
         const arrow = isActive
@@ -94,7 +96,7 @@ export function renderDataTable(container, {
                     <label class="inline-flex items-center gap-1.5">
                         <span>Rows:</span>
                         <select data-table-pagesize class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            ${[10, 25, 50].map((size) => `<option value="${size}" ${size === pageSize ? 'selected' : ''}>${size}</option>`).join('')}
+                            ${pageSizeOptions.map((size) => `<option value="${size}" ${size === pageSize ? 'selected' : ''}>${size}</option>`).join('')}
                         </select>
                     </label>
                 ` : ''}

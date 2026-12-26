@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../config/config.js';
+import { syncAllApprovedLeavesToAttendance } from '../services/attendance.service.js';
 import { addDaysISO, calculateWorkingHours, getDaysBetweenInclusive, getTodayISO } from './helpers.js';
 import { hasStorageKey, readStorage, writeCollection, writeStorage } from './storage.js';
 
@@ -330,7 +331,7 @@ export function buildDemoDataset() {
         { employeeId: 'EMP-0009', date: today, checkIn: '08:55', checkOut: '17:35', status: 'Present', notes: '' },
         { employeeId: 'EMP-0011', date: today, checkIn: '09:28', checkOut: '17:50', status: 'Late', notes: 'Client call from home first' },
         { employeeId: 'EMP-0012', date: today, checkIn: '09:02', checkOut: '17:15', status: 'Present', notes: '' },
-        { employeeId: 'EMP-0013', date: today, checkIn: '', checkOut: '', status: 'Absent', notes: 'Approved leave / out of office' },
+        { employeeId: 'EMP-0013', date: today, checkIn: '', checkOut: '', status: 'On Leave', leaveId: 'LVE-0004', notes: 'Approved Sick Leave' },
 
         // Previous days
         { employeeId: 'EMP-0001', date: d1, checkIn: '08:50', checkOut: '17:40', status: 'Present', notes: '' },
@@ -339,7 +340,7 @@ export function buildDemoDataset() {
         { employeeId: 'EMP-0004', date: d1, checkIn: '09:30', checkOut: '17:45', status: 'Late', notes: '' },
         { employeeId: 'EMP-0007', date: d1, checkIn: '08:55', checkOut: '17:10', status: 'Present', notes: '' },
         { employeeId: 'EMP-0011', date: d1, checkIn: '09:00', checkOut: '13:30', status: 'Half-day', notes: '' },
-        { employeeId: 'EMP-0013', date: d1, checkIn: '', checkOut: '', status: 'Absent', notes: 'Sick day' },
+        { employeeId: 'EMP-0013', date: d1, checkIn: '', checkOut: '', status: 'On Leave', leaveId: 'LVE-0004', notes: 'Approved Sick Leave' },
 
         { employeeId: 'EMP-0001', date: d2, checkIn: '08:58', checkOut: '17:25', status: 'Present', notes: '' },
         { employeeId: 'EMP-0002', date: d2, checkIn: '09:35', checkOut: '18:10', status: 'Late', notes: '' },
@@ -493,6 +494,7 @@ export function buildDemoDataset() {
 export function ensureDemoDataSeeded() {
     const meta = readStorage(STORAGE_KEYS.SEED_META, null);
     if (meta && meta.initialized) {
+        syncAllApprovedLeavesToAttendance();
         return false;
     }
 
@@ -506,6 +508,7 @@ export function ensureDemoDataSeeded() {
 
     if (alreadyHasData) {
         writeStorage(STORAGE_KEYS.SEED_META, { initialized: true, mode: 'existing', updatedAt: new Date().toISOString() });
+        syncAllApprovedLeavesToAttendance();
         return false;
     }
 
@@ -519,6 +522,8 @@ export function ensureDemoDataSeeded() {
     if (!hasStorageKey(STORAGE_KEYS.SETTINGS)) {
         writeStorage(STORAGE_KEYS.SETTINGS, structuredClone(DEFAULT_SETTINGS));
     }
+
+    syncAllApprovedLeavesToAttendance();
 
     writeStorage(STORAGE_KEYS.SEED_META, {
         initialized: true,
@@ -535,6 +540,7 @@ export function loadDemoDataFresh() {
     writeCollection(STORAGE_KEYS.ATTENDANCE, demo.attendance);
     writeCollection(STORAGE_KEYS.LEAVES, demo.leaves);
     writeCollection(STORAGE_KEYS.ACTIVITIES, demo.activities);
+    syncAllApprovedLeavesToAttendance();
     writeStorage(STORAGE_KEYS.SEED_META, {
         initialized: true,
         mode: 'demo',

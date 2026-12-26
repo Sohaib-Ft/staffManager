@@ -16,6 +16,27 @@ export function getEmployeeById(id) {
     return getAllEmployees().find((emp) => emp.id === id) || null;
 }
 
+export function getEmployeeByAuthUserId(authUserId) {
+    const numericId = Number(authUserId);
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+        return null;
+    }
+    return getAllEmployees().find(
+        (emp) => emp.authUserId !== null && emp.authUserId !== undefined && Number(emp.authUserId) === numericId
+    ) || null;
+}
+
+export function getEmployeeWithDepartment(employee) {
+    if (!employee) return null;
+    const departments = readCollection(STORAGE_KEYS.DEPARTMENTS);
+    const deptName = departments.find((d) => d.id === employee.departmentId)?.name || 'Unassigned';
+    return {
+        ...employee,
+        fullName: `${employee.firstName || ''} ${employee.lastName || ''}`.trim(),
+        departmentName: deptName,
+    };
+}
+
 export function getEmployeesEnriched() {
     const employees = getAllEmployees();
     const departments = readCollection(STORAGE_KEYS.DEPARTMENTS);
@@ -26,6 +47,17 @@ export function getEmployeesEnriched() {
         fullName: `${emp.firstName || ''} ${emp.lastName || ''}`.trim(),
         departmentName: deptMap.get(emp.departmentId) || 'Unassigned',
     }));
+}
+
+function parseAuthUserId(value) {
+    if (value === undefined || value === null || value === '') {
+        return null;
+    }
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+        return Number.NaN;
+    }
+    return parsed;
 }
 
 export function validateEmployeePayload(payload, editingId = null) {
@@ -50,10 +82,26 @@ export function validateEmployeePayload(payload, editingId = null) {
         errors.email = 'An employee with this email address already exists.';
     }
 
-    if (payload.emergencyContact?.phone && !Rules.phone(payload.emergencyContact.phone, 'Emergency phone')) {
-        // valid optional emergency phone
-    } else if (payload.emergencyContact?.phone) {
-        errors.emergencyPhone = Rules.phone(payload.emergencyContact.phone, 'Emergency phone');
+    const authUserId = parseAuthUserId(payload.authUserId);
+    if (Number.isNaN(authUserId)) {
+        errors.authUserId = 'Linked authentication user ID must be a positive integer.';
+    } else if (authUserId !== null) {
+        const duplicateAuthLink = getAllEmployees().find(
+            (emp) => emp.id !== editingId
+                && emp.authUserId !== null
+                && emp.authUserId !== undefined
+                && Number(emp.authUserId) === authUserId
+        );
+        if (duplicateAuthLink) {
+            errors.authUserId = `Authentication account #${authUserId} is already linked to ${duplicateAuthLink.id}.`;
+        }
+    }
+
+    if (payload.emergencyContact?.phone) {
+        const phoneErr = Rules.phone(payload.emergencyContact.phone, 'Emergency phone');
+        if (phoneErr) {
+            errors.emergencyPhone = phoneErr;
+        }
     }
 
     return {
@@ -63,7 +111,10 @@ export function validateEmployeePayload(payload, editingId = null) {
 }
 
 function normalizeEmployeeFields(payload) {
+    const authUserId = parseAuthUserId(payload.authUserId);
+
     return {
+        authUserId: Number.isNaN(authUserId) ? null : authUserId,
         firstName: String(payload.firstName || '').trim(),
         lastName: String(payload.lastName || '').trim(),
         email: String(payload.email || '').trim().toLowerCase(),
@@ -102,6 +153,11 @@ export function createEmployee(payload) {
 
     writeCollection(STORAGE_KEYS.EMPLOYEES, [employee, ...employees]);
 
+    const verified = getEmployeeById(employee.id);
+    if (!verified) {
+        throw new Error('Employee record could not be verified in Local Storage after saving.');
+    }
+
     logActivity({
         type: 'success',
         module: 'employees',
@@ -109,7 +165,7 @@ export function createEmployee(payload) {
         description: `Added ${employee.firstName} ${employee.lastName} (${employee.id}) as ${employee.jobTitle}.`,
     });
 
-    return employee;
+    return verified;
 }
 
 export function updateEmployee(id, payload) {
@@ -119,7 +175,12 @@ export function updateEmployee(id, payload) {
         throw new Error('Employee not found.');
     }
 
-    const validation = validateEmployeePayload(payload, id);
+    const mergedPayload = {
+        ...payload,
+        authUserId: payload.authUserId !== undefined ? payload.authUserId : employees[index].authUserId,
+    };
+
+    const validation = validateEmployeePayload(mergedPayload, id);
     if (!validation.valid) {
         const err = new Error('Please fix the highlighted employee fields.');
         err.errors = validation.errors;
@@ -128,7 +189,7 @@ export function updateEmployee(id, payload) {
 
     const updated = {
         ...employees[index],
-        ...normalizeEmployeeFields(payload),
+        ...normalizeEmployeeFields(mergedPayload),
         id,
     };
 
@@ -141,9 +202,100 @@ export function updateEmployee(id, payload) {
         module: 'employees',
         title: 'Employee updated',
         description: `Updated profile for ${updated.firstName} ${updated.lastName} (${updated.id}).`,
+        employeeId: updated.id,
     });
 
     return updated;
+}
+
+/**
+ * Updates only explicitly permitted self-service personal contact preferences
+ * for the authenticated employee. Restricted HR fields are never modified here.
+ */
+export function updateEmployeeOwnPreferences(employeeId, payload = {}) {
+    const employees = getAllEmployees();
+    const index = employees.findIndex((emp) => emp.id === employeeId);
+    if (index === -1) {
+        throw new Error('Employee profile not found.');
+    }
+
+    const { valid, errors } = validateFields([
+        { field: 'phone', label: 'Phone number', value: payload.phone, checks: [Rules.required, Rules.phone] },
+    ]);
+
+    if (payload.emergencyContact?.phone) {
+        const errMsg = Rules.phone(payload.emergencyContact.phone, 'Emergency phone');
+        if (errMsg) errors.emergencyPhone = errMsg;
+    }
+
+    if (!valid || Object.keys(errors).length > 0) {
+        const err = new Error('Please fix the highlighted profile fields.');
+        err.errors = errors;
+        throw err;
+    }
+
+    const current = employees[index];
+    const updated = {
+        ...current,
+        phone: String(payload.phone || '').trim(),
+        address: String(payload.address ?? current.address ?? '').trim(),
+        photo: String(payload.photo ?? current.photo ?? '').trim(),
+        emergencyContact: {
+            name: String(payload.emergencyContact?.name ?? current.emergencyContact?.name ?? '').trim(),
+            phone: String(payload.emergencyContact?.phone ?? current.emergencyContact?.phone ?? '').trim(),
+            relationship: String(payload.emergencyContact?.relationship ?? current.emergencyContact?.relationship ?? '').trim(),
+        },
+    };
+
+    const next = [...employees];
+    next[index] = updated;
+    writeCollection(STORAGE_KEYS.EMPLOYEES, next);
+
+    const fullName = `${updated.firstName} ${updated.lastName}`.trim();
+    logActivity({
+        type: 'info',
+        module: 'employees',
+        title: 'Profile preferences updated',
+        description: `${fullName} (${updated.id}) updated personal contact preferences.`,
+        actor: fullName || 'Employee',
+        employeeId: updated.id,
+    });
+
+    return updated;
+}
+
+export function linkEmployeeAuthAccount(employeeId, authUserId) {
+    const employees = getAllEmployees();
+    const index = employees.findIndex((emp) => emp.id === employeeId);
+    if (index === -1) {
+        throw new Error('Employee not found.');
+    }
+
+    const parsedId = parseAuthUserId(authUserId);
+    if (parsedId === null || Number.isNaN(parsedId)) {
+        throw new Error('A valid positive authUserId is required.');
+    }
+
+    const existingOwner = getEmployeeByAuthUserId(parsedId);
+    if (existingOwner && existingOwner.id !== employeeId) {
+        throw new Error(`Authentication account #${parsedId} is already linked to ${existingOwner.id}.`);
+    }
+
+    const next = [...employees];
+    next[index] = {
+        ...employees[index],
+        authUserId: parsedId,
+    };
+    writeCollection(STORAGE_KEYS.EMPLOYEES, next);
+
+    logActivity({
+        type: 'info',
+        module: 'employees',
+        title: 'Employee account linked',
+        description: `Linked ${next[index].firstName} ${next[index].lastName} (${employeeId}) to auth account #${parsedId}.`,
+    });
+
+    return next[index];
 }
 
 export function deleteEmployee(id) {
@@ -178,6 +330,7 @@ export function deleteEmployee(id) {
 export function exportEmployeesToCsv(employees = getEmployeesEnriched()) {
     const headers = [
         'Employee ID',
+        'Auth User ID',
         'First Name',
         'Last Name',
         'Email',
@@ -197,6 +350,7 @@ export function exportEmployeesToCsv(employees = getEmployeesEnriched()) {
 
     const rows = employees.map((emp) => [
         emp.id,
+        emp.authUserId ?? '',
         emp.firstName,
         emp.lastName,
         emp.email,

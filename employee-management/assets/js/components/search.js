@@ -9,6 +9,11 @@ const SEARCH_PLACEHOLDERS = {
     leaves: 'Rechercher une demande de congé...',
     reports: 'Rechercher un rapport...',
     settings: 'Rechercher un employé...',
+    'employee-dashboard': 'Rechercher mes congés ou présences...',
+    'employee-attendance': 'Rechercher par date, statut ou note...',
+    'employee-leaves': 'Rechercher par type ou statut de congé...',
+    'employee-reports': 'Rechercher un rapport personnel...',
+    'employee-settings': 'Rechercher dans mon espace...',
 };
 
 let activeSearchController = null;

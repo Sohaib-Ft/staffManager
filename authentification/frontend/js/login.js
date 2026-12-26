@@ -108,8 +108,8 @@ async function handleLogin(event) {
     setLoading(true);
 
     try {
-        await login(email, password);
-        window.location.assign(getPostLoginUrl());
+        const user = await login(email, password);
+        window.location.assign(getPostLoginUrl(user));
     } catch (error) {
         if (error.status === 401) {
             showError('Email ou mot de passe incorrect');

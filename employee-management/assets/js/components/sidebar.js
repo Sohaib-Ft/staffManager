@@ -1,12 +1,38 @@
-import { ADMIN_NAV_ITEMS, STORAGE_KEYS } from '../config/config.js';
+import { ADMIN_NAV_ITEMS, EMPLOYEE_NAV_ITEMS, STORAGE_KEYS } from '../config/config.js';
 import { escapeHtml, getInitials } from '../utils/helpers.js';
 import { icon } from '../utils/icons.js';
 import { readCollection } from '../utils/storage.js';
 
-export function renderSidebar({ activePage = 'dashboard', settings, user }) {
-    const pendingLeavesCount = readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.status === 'Pending').length;
-    const displayName = settings?.adminProfile?.displayName || user?.name || 'Administrator';
-    const profilePhoto = settings?.adminProfile?.photo || '';
+export function renderSidebar({
+    activePage = 'dashboard',
+    portal = 'admin',
+    settings,
+    user,
+    employee = null,
+}) {
+    const isEmployeePortal = portal === 'employee';
+    const navItems = isEmployeePortal ? EMPLOYEE_NAV_ITEMS : ADMIN_NAV_ITEMS;
+    const homeHref = isEmployeePortal ? 'index.html' : 'dashboard.html';
+    const profileHref = isEmployeePortal ? 'settings.html#profile' : 'settings.html#profile';
+    const sectionTitle = isEmployeePortal ? 'Self-Service' : 'Administration';
+
+    const pendingLeavesCount = isEmployeePortal
+        ? (employee
+            ? readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.employeeId === employee.id && l.status === 'Pending').length
+            : 0)
+        : readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.status === 'Pending').length;
+
+    const employeeFullName = employee ? `${employee.firstName || ''} ${employee.lastName || ''}`.trim() : '';
+    const displayName = isEmployeePortal
+        ? (employeeFullName || user?.name || 'Employee')
+        : (settings?.adminProfile?.displayName || user?.name || 'Administrator');
+    const secondaryLine = isEmployeePortal
+        ? (employee?.jobTitle || user?.email || 'Employee')
+        : (user?.email || 'Administrator');
+    const profilePhoto = isEmployeePortal
+        ? (employee?.photo || '')
+        : (settings?.adminProfile?.photo || '');
+
     const appName = settings?.appName || 'StaffManager';
     const companyName = settings?.companyName || 'Workspace';
     const logoUrl = settings?.companyLogo || '';
@@ -20,7 +46,7 @@ export function renderSidebar({ activePage = 'dashboard', settings, user }) {
         ? `<img src="${escapeHtml(profilePhoto)}" alt="${escapeHtml(displayName)}" class="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700">`
         : `<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:ring-blue-800/60">${escapeHtml(getInitials(displayName))}</span>`;
 
-    const navLinksHtml = ADMIN_NAV_ITEMS.map((item) => {
+    const navLinksHtml = navItems.map((item) => {
         const isActive = item.id === activePage;
         const badge = item.id === 'leaves' && pendingLeavesCount > 0
             ? `<span class="sidebar-badge ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">${pendingLeavesCount}</span>`
@@ -50,7 +76,7 @@ export function renderSidebar({ activePage = 'dashboard', settings, user }) {
                class="admin-sidebar fixed inset-y-0 left-0 z-40 flex w-[260px] -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0 dark:border-slate-800 dark:bg-slate-900"
                aria-label="Primary navigation">
             <div class="sidebar-brand-wrap flex h-16 items-center justify-between gap-3 border-b border-slate-200 px-4 dark:border-slate-800">
-                <a href="dashboard.html" class="flex min-w-0 items-center gap-3">
+                <a href="${escapeHtml(homeHref)}" class="flex min-w-0 items-center gap-3">
                     ${brandMark}
                     <div class="sidebar-brand-text min-w-0">
                         <p class="truncate text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">${escapeHtml(appName)}</p>
@@ -63,18 +89,18 @@ export function renderSidebar({ activePage = 'dashboard', settings, user }) {
             </div>
 
             <div class="flex-1 overflow-y-auto px-3 py-4">
-                <p class="sidebar-section-title mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Administration</p>
+                <p class="sidebar-section-title mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">${escapeHtml(sectionTitle)}</p>
                 <nav class="space-y-1">
                     ${navLinksHtml}
                 </nav>
             </div>
 
             <div class="border-t border-slate-200 p-3 dark:border-slate-800">
-                <a href="settings.html#profile" class="sidebar-footer-user flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-slate-800/60" title="Administrator profile">
+                <a href="${escapeHtml(profileHref)}" class="sidebar-footer-user flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-slate-800/60" title="${isEmployeePortal ? 'My profile & settings' : 'Administrator profile'}">
                     ${avatarMark}
                     <div class="sidebar-user-meta min-w-0 flex-1">
                         <p class="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(displayName)}</p>
-                        <p class="truncate text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(user?.email || 'Administrator')}</p>
+                        <p class="truncate text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(secondaryLine)}</p>
                     </div>
                 </a>
                 <button type="button" data-action="logout"

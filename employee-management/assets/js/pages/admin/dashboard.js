@@ -1,5 +1,6 @@
 import { renderBarChart, renderDonutChart, renderHorizontalBars } from '../../components/charts.js';
 import { initAdminPage } from '../../components/layout.js';
+import { approveLeaveWithConflictPrompt } from '../../components/leave-approval.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
 import { getAllActivities } from '../../services/activity.service.js';
 import { getAllAttendance, getDailyAttendanceSummary } from '../../services/attendance.service.js';
@@ -245,7 +246,7 @@ function renderDashboard() {
                         <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Today's Attendance Overview</h3>
                         <a href="attendance.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">Open log</a>
                     </div>
-                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
                         <div class="rounded-xl bg-emerald-50/70 p-3 dark:bg-emerald-950/30">
                             <p class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Present</p>
                             <p class="mt-1 text-lg font-bold tabular-nums text-emerald-800 dark:text-emerald-200">${todaySummary.Present}</p>
@@ -258,7 +259,11 @@ function renderDashboard() {
                             <p class="text-[11px] font-medium text-blue-700 dark:text-blue-300">Half-day</p>
                             <p class="mt-1 text-lg font-bold tabular-nums text-blue-800 dark:text-blue-200">${todaySummary['Half-day']}</p>
                         </div>
-                        <div class="rounded-xl bg-rose-50/70 p-3 dark:bg-rose-950/30">
+                        <div class="rounded-xl bg-indigo-50/70 p-3 dark:bg-indigo-950/30">
+                            <p class="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">On Leave</p>
+                            <p class="mt-1 text-lg font-bold tabular-nums text-indigo-800 dark:text-indigo-200">${todaySummary['On Leave']}</p>
+                        </div>
+                        <div class="col-span-2 rounded-xl bg-rose-50/70 p-3 sm:col-span-1 dark:bg-rose-950/30">
                             <p class="text-[11px] font-medium text-rose-700 dark:text-rose-300">Absent</p>
                             <p class="mt-1 text-lg font-bold tabular-nums text-rose-800 dark:text-rose-200">${todaySummary.Absent}</p>
                         </div>
@@ -350,6 +355,7 @@ function renderDashboard() {
             { label: 'Present', value: allAttendance.filter((r) => r.status === 'Present').length, color: '#10b981' },
             { label: 'Late', value: allAttendance.filter((r) => r.status === 'Late').length, color: '#f59e0b' },
             { label: 'Half-day', value: allAttendance.filter((r) => r.status === 'Half-day').length, color: '#3b82f6' },
+            { label: 'On Leave', value: allAttendance.filter((r) => r.status === 'On Leave').length, color: '#6366f1' },
             { label: 'Absent', value: allAttendance.filter((r) => r.status === 'Absent').length, color: '#ef4444' },
         ],
         { centerLabel: 'Records', emptyMessage: 'Record attendance to view statistics.', animate: shouldAnimate }
@@ -369,17 +375,20 @@ function renderDashboard() {
 
     // Quick approve/reject actions on dashboard
     const reviewer = pageContext?.settings?.adminProfile?.displayName || pageContext?.user?.name || 'Administrator';
+    const pendingLeaveMap = new Map(pendingLeaves.map((l) => [l.id, l]));
+
     content.querySelectorAll('[data-dash-approve]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            try {
-                const id = btn.getAttribute('data-dash-approve');
-                reviewLeaveRequest(id, 'Approved', '', reviewer);
-                toastSuccess(`Leave request ${id} approved.`);
-                pageContext?.refreshShell?.();
-                renderDashboard();
-            } catch (err) {
-                toastError(err.message);
-            }
+            const lv = pendingLeaveMap.get(btn.getAttribute('data-dash-approve'));
+            if (!lv) return;
+            approveLeaveWithConflictPrompt({
+                leave: lv,
+                reviewerName: reviewer,
+                onSuccess: () => {
+                    pageContext?.refreshShell?.();
+                    renderDashboard();
+                },
+            });
         });
     });
 

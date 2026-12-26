@@ -1,8 +1,9 @@
 import { apiFetch } from './api.js';
 
 // Accepts the current frontend origin so the app works on any local port.
-const MAIN_APP_ORIGINS = new Set([window.location.origin]);
+const MAIN_APP_ORIGINS = new Set([window.location.origin, 'http://127.0.0.1:5501']);
 const MAIN_APP_URL = `${window.location.origin}/`;
+const CHANGE_PASSWORD_PATH = '/pages/change-password.html';
 
 export function clearSessionData() {
     try {
@@ -13,24 +14,28 @@ export function clearSessionData() {
     }
 }
 
-export function getPostLoginUrl() {
+export function getPostLoginUrl(user = null) {
     const returnUrl = new URLSearchParams(window.location.search).get('return');
+    let targetUrl = MAIN_APP_URL;
 
-    if (!returnUrl) {
-        return MAIN_APP_URL;
-    }
+    if (returnUrl) {
+        try {
+            const destination = new URL(returnUrl);
 
-    try {
-        const destination = new URL(returnUrl);
-
-        if (MAIN_APP_ORIGINS.has(destination.origin)) {
-            return destination.href;
+            if (MAIN_APP_ORIGINS.has(destination.origin)) {
+                targetUrl = destination.href;
+            }
+        } catch (error) {
+            console.warn('Ignoring an invalid post-login return URL.', error);
         }
-    } catch (error) {
-        console.warn('Ignoring an invalid post-login return URL.', error);
     }
 
-    return MAIN_APP_URL;
+    if (user && user.must_change_password) {
+        const resolved = new URL(targetUrl, window.location.origin);
+        return new URL(CHANGE_PASSWORD_PATH, resolved.origin).href;
+    }
+
+    return targetUrl;
 }
 
 export async function getCurrentUser() {
@@ -112,8 +117,8 @@ export async function requireAuth() {
 
 export async function redirectIfLoggedIn() {
     try {
-        await getCurrentUser();
-        window.location.replace(getPostLoginUrl());
+        const user = await getCurrentUser();
+        window.location.replace(getPostLoginUrl(user));
         return true;
     } catch (error) {
         if (error.status === 401) {

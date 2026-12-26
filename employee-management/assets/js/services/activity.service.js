@@ -8,7 +8,32 @@ export function getAllActivities() {
     return items.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
 }
 
-export function logActivity({ type = 'info', module = 'system', title, description = '', actor = 'Administrator' }) {
+export function getEmployeeActivities(employee) {
+    if (!employee || !employee.id) return [];
+    const fullName = `${employee.firstName || ''} ${employee.lastName || ''}`.trim();
+
+    return getAllActivities().filter((act) => {
+        if (act.employeeId) {
+            return act.employeeId === employee.id;
+        }
+        if (act.module === 'settings' || act.module === 'departments') {
+            return false;
+        }
+        const desc = String(act.description || '');
+        if (desc.includes(employee.id)) return true;
+        if (fullName && desc.includes(fullName)) return true;
+        return false;
+    });
+}
+
+export function logActivity({
+    type = 'info',
+    module = 'system',
+    title,
+    description = '',
+    actor = 'Administrator',
+    employeeId = '',
+}) {
     const items = readCollection(STORAGE_KEYS.ACTIVITIES);
     const entry = {
         id: generateUniqueId('ACT', items),
@@ -17,6 +42,7 @@ export function logActivity({ type = 'info', module = 'system', title, descripti
         title,
         description,
         actor,
+        employeeId: employeeId || '',
         timestamp: new Date().toISOString(),
     };
     const next = [entry, ...items].slice(0, MAX_ACTIVITIES);

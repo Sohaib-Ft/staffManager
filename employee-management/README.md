@@ -87,10 +87,10 @@ php artisan serve --host 127.0.0.1 --port 8000
 
 ```powershell
 cd C:\Users\hp\Desktop\staffManager\employee-management
-php -S 127.0.0.1:5001 router.php
+php -S 127.0.0.1:5001
 ```
 
-Open <http://127.0.0.1:5001/>. Unauthenticated visitors are redirected to <http://127.0.0.1:5001/login.html> and returned to the Employee Management System after signing in. `router.php` serves both the login UI and the admin app from the same origin, so no second frontend port is needed.
+Open <http://127.0.0.1:5001/>. Unauthenticated visitors are redirected to <http://127.0.0.1:5001/login.html> and returned to the Employee Management System after signing in. The login pages (`login.html`, `forgot-password.html`, `reset-password.html`, `js/`) are served from the same origin as the admin app, so no second frontend port is needed.
 
 ## Security & Local Storage Scope
 

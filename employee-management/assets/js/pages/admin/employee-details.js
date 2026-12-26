@@ -1,10 +1,11 @@
 import { renderEmptyState } from '../../components/data-table.js';
-import { openEmployeeModal } from '../../components/employee-modal.js';
+import { openCredentialsModal, openEmployeeModal } from '../../components/employee-modal.js';
 import { initAdminPage } from '../../components/layout.js';
 import { confirmDialog } from '../../components/modal.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
 import { getAttendanceEnriched } from '../../services/attendance.service.js';
-import { deleteEmployee, getEmployeesEnriched } from '../../services/employee.service.js';
+import { createEmployeeAuthAccount } from '../../services/auth.service.js';
+import { deleteEmployee, getEmployeesEnriched, linkEmployeeAuthAccount } from '../../services/employee.service.js';
 import { getLeavesEnriched } from '../../services/leave.service.js';
 import { formatCurrency, formatDate, formatHours, renderStatusBadge } from '../../utils/formatters.js';
 import { escapeHtml, renderAvatar } from '../../utils/helpers.js';
@@ -121,6 +122,18 @@ function renderDetails() {
                             <dd class="text-right font-medium tabular-nums text-slate-900 dark:text-slate-100">${formatDate(employee.hireDate)}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-4">
+                            <dt class="text-slate-500 dark:text-slate-400">Auth Account</dt>
+                            <dd class="text-right font-medium text-slate-900 dark:text-slate-100">
+                                ${employee.authUserId
+                                    ? `<span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/60">Linked · #${escapeHtml(employee.authUserId)}</span>`
+                                    : `<div class="flex flex-col items-end gap-1.5">
+                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/60">Not linked</span>
+                                        <button type="button" id="link-auth-account-btn" class="text-[11px] font-semibold text-blue-600 hover:underline dark:text-blue-400">Create &amp; Link Auth Account</button>
+                                       </div>`
+                                }
+                            </dd>
+                        </div>
+                        <div class="flex items-start justify-between gap-4">
                             <dt class="text-slate-500 dark:text-slate-400">Emergency Contact</dt>
                             <dd class="text-right font-medium text-slate-900 dark:text-slate-100">
                                 ${employee.emergencyContact?.name
@@ -187,6 +200,34 @@ function renderDetails() {
 
     document.getElementById('detail-edit-btn')?.addEventListener('click', () => {
         openEmployeeModal({ employee, onSaved: () => renderDetails() });
+    });
+
+    document.getElementById('link-auth-account-btn')?.addEventListener('click', async (event) => {
+        const btn = event.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Creating account...';
+
+        try {
+            const account = await createEmployeeAuthAccount({
+                firstName: employee.firstName,
+                lastName: employee.lastName,
+                email: employee.email,
+            });
+            const linked = linkEmployeeAuthAccount(employee.id, account.authUserId);
+            const tempPassword = account.temporaryPassword;
+            account.temporaryPassword = '';
+            renderDetails();
+            openCredentialsModal({
+                employee: linked,
+                email: account.email,
+                authUserId: account.authUserId,
+                temporaryPassword: tempPassword,
+            });
+        } catch (err) {
+            toastError(err.message || 'Unable to create and link authentication account.');
+            btn.disabled = false;
+            btn.textContent = 'Create & Link Auth Account';
+        }
     });
 
     document.getElementById('detail-delete-btn')?.addEventListener('click', async () => {

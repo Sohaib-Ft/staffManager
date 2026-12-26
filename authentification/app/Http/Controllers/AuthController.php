@@ -6,11 +6,24 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    public static function serializeUser(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'must_change_password' => (bool) $user->must_change_password,
+        ];
+    }
+
     // Authentifie via la session Laravel utilisée par Sanctum SPA.
     public function login(Request $request): JsonResponse
     {
@@ -19,19 +32,19 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
+        $credentials['email'] = mb_strtolower(trim($credentials['email']));
+
+        if (! Auth::guard('web')->attempt($credentials)) {
             return response()->json(['message' => 'Email ou mot de passe incorrect'], 401);
         }
 
-        $request->session()->regenerate();
-        $user = $request->user();
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
+        $user = Auth::guard('web')->user();
 
         return response()->json([
-            'user' => [
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->role,
-            ],
+            'user' => self::serializeUser($user),
         ]);
     }
 
@@ -46,8 +59,10 @@ class AuthController extends Controller
 
         if (Auth::guard('web')->check()) {
             Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
         }
 
         return response()->json(['message' => 'Déconnexion réussie']);
@@ -56,14 +71,37 @@ class AuthController extends Controller
     // Retourne le profil de l’utilisateur authentifié.
     public function me(Request $request): JsonResponse
     {
+        return response()->json([
+            'user' => self::serializeUser($request->user()),
+        ]);
+    }
+
+    // Permet à l'utilisateur connecté de remplacer son mot de passe temporaire.
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+        ], [
+            'password.different' => 'Le nouveau mot de passe doit être différent du mot de passe temporaire.',
+        ]);
+
+        /** @var User $user */
         $user = $request->user();
 
+        if (! Hash::check($validated['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => ['Le mot de passe actuel est incorrect.'],
+            ]);
+        }
+
+        $user->password = Hash::make($validated['password']);
+        $user->must_change_password = false;
+        $user->save();
+
         return response()->json([
-            'user' => [
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->role,
-            ],
+            'message' => 'Mot de passe mis à jour avec succès.',
+            'user' => self::serializeUser($user),
         ]);
     }
 
@@ -94,6 +132,7 @@ class AuthController extends Controller
             $credentials,
             function (User $user, string $password): void {
                 $user->password = $password;
+                $user->must_change_password = false;
                 $user->save();
                 $user->tokens()->delete();
             },
