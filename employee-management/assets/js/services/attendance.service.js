@@ -56,6 +56,10 @@ function getEmployeeEndDate(employee) {
     return isValidISODate(value) ? String(value).slice(0, 10) : '';
 }
 
+function isEmployeeActiveForAttendance(employee) {
+    return employee?.status === 'Active';
+}
+
 function isEmployeeEligibleOnDate(employee, date) {
     if (!employee || !isValidISODate(date)) return false;
     if (!isEmployeeActiveForAttendance(employee)) return false;
