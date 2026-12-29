@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^[+\d\s().-]{7,20}$/;
 
@@ -36,10 +38,10 @@ export function validateFields(rules) {
 }
 
 export const Rules = {
-    required: (value, label) => (!isRequired(value) ? `${label} is required.` : null),
-    email: (value, label) => (isRequired(value) && !isValidEmail(value) ? `${label} must be a valid email address.` : null),
-    phone: (value, label) => (isRequired(value) && !isValidPhone(value) ? `${label} must be a valid phone number.` : null),
-    nonNegativeNumber: (value, label) => (isRequired(value) && !isPositiveNumber(value) ? `${label} must be a valid non-negative number.` : null),
+    required: (value, label) => (!isRequired(value) ? t('validation.required', { label }) : null),
+    email: (value, label) => (isRequired(value) && !isValidEmail(value) ? t('validation.email', { label }) : null),
+    phone: (value, label) => (isRequired(value) && !isValidPhone(value) ? t('validation.phone', { label }) : null),
+    nonNegativeNumber: (value, label) => (isRequired(value) && !isPositiveNumber(value) ? t('validation.nonNegativeNumber', { label }) : null),
 };
 
 export function applyFormErrors(formElement, errors = {}) {

@@ -3,11 +3,12 @@ import { openCredentialsModal, openEmployeeModal } from '../../components/employ
 import { initAdminPage } from '../../components/layout.js';
 import { confirmDialog } from '../../components/modal.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
-import { getAttendanceEnriched } from '../../services/attendance.service.js';
+import { t, translateGender, translateLeaveType } from '../../i18n/index.js';
+import { getAttendanceEnriched, getAttendanceWorkSummary } from '../../services/attendance.service.js';
 import { createEmployeeAuthAccount } from '../../services/auth.service.js';
 import { deleteEmployee, getEmployeesEnriched, linkEmployeeAuthAccount } from '../../services/employee.service.js';
 import { getLeavesEnriched } from '../../services/leave.service.js';
-import { formatCurrency, formatDate, formatHours, renderStatusBadge } from '../../utils/formatters.js';
+import { formatCurrency, formatDate, formatHoursClock, formatWorkBalance, renderStatusBadge } from '../../utils/formatters.js';
 import { escapeHtml, renderAvatar } from '../../utils/helpers.js';
 import { icon } from '../../utils/icons.js';
 
@@ -27,9 +28,9 @@ function renderDetails() {
             <div class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 ${renderEmptyState({
                     iconName: 'users',
-                    title: 'Employee not found',
-                    description: 'The requested employee record could not be found in Local Storage.',
-                    actionHtml: `<a href="employees.html" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">${icon('arrow-left', 'h-4 w-4')}<span>Back to Employees</span></a>`,
+                    title: t('employees.details.notFoundTitle'),
+                    description: t('employees.details.notFoundDesc'),
+                    actionHtml: `<a href="employees.html" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">${icon('arrow-left', 'h-4 w-4 rtl-flip')}<span>${escapeHtml(t('employees.details.backToEmployees'))}</span></a>`,
                 })}
             </div>
         `;
@@ -47,17 +48,17 @@ function renderDetails() {
         <div class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <a href="employees.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    ${icon('arrow-left', 'h-4 w-4')}
-                    <span>Back to Employees</span>
+                    ${icon('arrow-left', 'h-4 w-4 rtl-flip')}
+                    <span>${escapeHtml(t('employees.details.backToEmployees'))}</span>
                 </a>
                 <div class="flex items-center gap-2.5">
                     <button type="button" id="detail-edit-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                         ${icon('pencil', 'h-4 w-4')}
-                        <span>Edit Profile</span>
+                        <span>${escapeHtml(t('employees.details.editProfile'))}</span>
                     </button>
                     <button type="button" id="detail-delete-btn" class="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950">
                         ${icon('trash-2', 'h-4 w-4')}
-                        <span>Delete</span>
+                        <span>${escapeHtml(t('common.delete'))}</span>
                     </button>
                 </div>
             </div>
@@ -78,16 +79,16 @@ function renderDetails() {
                     </div>
                     <div class="grid grid-cols-3 gap-4 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-center dark:border-slate-800 dark:bg-slate-800/50">
                         <div>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Salary</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.details.salary'))}</p>
                             <p class="mt-0.5 text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">${formatCurrency(employee.salary)}</p>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Logged Hours</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.details.loggedHours'))}</p>
                             <p class="mt-0.5 text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">${formatHours(totalHours)}</p>
                         </div>
                         <div>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Approved Leave</p>
-                            <p class="mt-0.5 text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">${approvedLeaveDays}d</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.details.approvedLeave'))}</p>
+                            <p class="mt-0.5 text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100">${escapeHtml(t('common.dayShort', { count: approvedLeaveDays }))}</p>
                         </div>
                     </div>
                 </div>
@@ -95,49 +96,49 @@ function renderDetails() {
 
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Contact & Personal</h3>
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employees.details.contactAndPersonal'))}</h3>
                     <dl class="mt-4 space-y-3 text-xs">
                         <div class="flex items-start justify-between gap-4">
-                            <dt class="text-slate-500 dark:text-slate-400">Email</dt>
-                            <dd class="text-right font-medium text-slate-900 dark:text-slate-100">${escapeHtml(employee.email)}</dd>
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.emailLabel'))}</dt>
+                            <dd class="text-end font-medium text-slate-900 dark:text-slate-100">${escapeHtml(employee.email)}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-4">
-                            <dt class="text-slate-500 dark:text-slate-400">Phone</dt>
-                            <dd class="text-right font-medium text-slate-900 dark:text-slate-100">${escapeHtml(employee.phone)}</dd>
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.phoneNumber'))}</dt>
+                            <dd class="text-end font-medium text-slate-900 dark:text-slate-100">${escapeHtml(employee.phone)}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-4">
-                            <dt class="text-slate-500 dark:text-slate-400">Gender</dt>
-                            <dd class="text-right font-medium text-slate-900 dark:text-slate-100">${escapeHtml(employee.gender || '—')}</dd>
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.gender'))}</dt>
+                            <dd class="text-end font-medium text-slate-900 dark:text-slate-100">${escapeHtml(translateGender(employee.gender) || '—')}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-4">
-                            <dt class="text-slate-500 dark:text-slate-400">Date of Birth</dt>
-                            <dd class="text-right font-medium tabular-nums text-slate-900 dark:text-slate-100">${formatDate(employee.dateOfBirth)}</dd>
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.dateOfBirth'))}</dt>
+                            <dd class="text-end font-medium tabular-nums text-slate-900 dark:text-slate-100">${formatDate(employee.dateOfBirth)}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-4">
-                            <dt class="text-slate-500 dark:text-slate-400">Address</dt>
-                            <dd class="text-right font-medium text-slate-900 dark:text-slate-100">${escapeHtml(employee.address || '—')}</dd>
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.address'))}</dt>
+                            <dd class="text-end font-medium text-slate-900 dark:text-slate-100">${escapeHtml(employee.address || '—')}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-4 border-t border-slate-100 pt-3 dark:border-slate-800">
-                            <dt class="text-slate-500 dark:text-slate-400">Hire Date</dt>
-                            <dd class="text-right font-medium tabular-nums text-slate-900 dark:text-slate-100">${formatDate(employee.hireDate)}</dd>
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.colHireDate'))}</dt>
+                            <dd class="text-end font-medium tabular-nums text-slate-900 dark:text-slate-100">${formatDate(employee.hireDate)}</dd>
                         </div>
                         <div class="flex items-start justify-between gap-4">
-                            <dt class="text-slate-500 dark:text-slate-400">Auth Account</dt>
-                            <dd class="text-right font-medium text-slate-900 dark:text-slate-100">
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.details.authAccount'))}</dt>
+                            <dd class="text-end font-medium text-slate-900 dark:text-slate-100">
                                 ${employee.authUserId
-                                    ? `<span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/60">Linked · #${escapeHtml(employee.authUserId)}</span>`
+                                    ? `<span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/60">${escapeHtml(t('employees.details.linkedAuth', { id: employee.authUserId }))}</span>`
                                     : `<div class="flex flex-col items-end gap-1.5">
-                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/60">Not linked</span>
-                                        <button type="button" id="link-auth-account-btn" class="text-[11px] font-semibold text-blue-600 hover:underline dark:text-blue-400">Create &amp; Link Auth Account</button>
+                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/60">${escapeHtml(t('employees.details.notLinked'))}</span>
+                                        <button type="button" id="link-auth-account-btn" class="text-[11px] font-semibold text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employees.details.createAndLinkAuth'))}</button>
                                        </div>`
                                 }
                             </dd>
                         </div>
                         <div class="flex items-start justify-between gap-4">
-                            <dt class="text-slate-500 dark:text-slate-400">Emergency Contact</dt>
-                            <dd class="text-right font-medium text-slate-900 dark:text-slate-100">
+                            <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.details.emergencyContact'))}</dt>
+                            <dd class="text-end font-medium text-slate-900 dark:text-slate-100">
                                 ${employee.emergencyContact?.name
-                                    ? `${escapeHtml(employee.emergencyContact.name)} (${escapeHtml(employee.emergencyContact.relationship || 'Contact')})<br><span class="text-slate-500">${escapeHtml(employee.emergencyContact.phone || '')}</span>`
+                                    ? `${escapeHtml(employee.emergencyContact.name)} (${escapeHtml(employee.emergencyContact.relationship || t('employees.details.contactFallback'))})<br><span class="text-slate-500">${escapeHtml(employee.emergencyContact.phone || '')}</span>`
                                     : '—'}
                             </dd>
                         </div>
@@ -146,51 +147,65 @@ function renderDetails() {
 
                 <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Recent Attendance (${attendanceRecords.length})</h3>
-                        <a href="attendance.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">Manage attendance</a>
+                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employees.details.recentAttendance', { count: attendanceRecords.length }))}</h3>
+                        <a href="attendance.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employees.details.manageAttendance'))}</a>
                     </div>
                     <div class="mt-4 overflow-x-auto">
                         ${attendanceRecords.length ? `
                             <table class="min-w-full divide-y divide-slate-200 text-xs dark:divide-slate-800">
                                 <thead>
-                                    <tr class="text-left text-slate-500 dark:text-slate-400">
-                                        <th class="py-2 pr-4 font-medium">Date</th>
-                                        <th class="py-2 pr-4 font-medium">Check-in</th>
-                                        <th class="py-2 pr-4 font-medium">Check-out</th>
-                                        <th class="py-2 pr-4 font-medium">Hours</th>
-                                        <th class="py-2 font-medium">Status</th>
+                                    <tr class="text-start text-slate-500 dark:text-slate-400">
+                                        <th class="py-2 pe-4 font-medium">${escapeHtml(t('leaves.approval.colDate'))}</th>
+                                        <th class="py-2 pe-4 font-medium">${escapeHtml(t('attendance.colCheckIn'))}</th>
+                                        <th class="py-2 pe-4 font-medium">${escapeHtml(t('attendance.colCheckOut'))}</th>
+                                        <th class="py-2 pe-4 font-medium">${escapeHtml(t('leaves.approval.colHours'))}</th>
+                                        <th class="py-2 font-medium">${escapeHtml(t('attendance.colStatus'))}</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                    ${attendanceRecords.slice(0, 6).map((rec) => `
+                                    ${attendanceRecords.slice(0, 6).map((rec) => {
+                                        const work = getAttendanceWorkSummary(rec);
+                                        const balanceLabel = formatWorkBalance(work);
+                                        const balanceClass = work.state === 'overtime'
+                                            ? 'text-blue-600 dark:text-blue-400'
+                                            : work.state === 'remaining'
+                                                ? 'text-amber-600 dark:text-amber-400'
+                                                : work.state === 'complete'
+                                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                                    : 'text-slate-400';
+                                        return `
                                         <tr>
-                                            <td class="py-2.5 pr-4 tabular-nums font-medium">${formatDate(rec.date)}</td>
-                                            <td class="py-2.5 pr-4 tabular-nums">${escapeHtml(rec.checkIn || '—')}</td>
-                                            <td class="py-2.5 pr-4 tabular-nums">${escapeHtml(rec.checkOut || '—')}</td>
-                                            <td class="py-2.5 pr-4 tabular-nums">${formatHours(rec.workingHours)}</td>
+                                            <td class="py-2.5 pe-4 tabular-nums font-medium">${formatDate(rec.date)}</td>
+                                            <td class="py-2.5 pe-4 tabular-nums">${escapeHtml(rec.checkIn || '—')}</td>
+                                            <td class="py-2.5 pe-4 tabular-nums">${escapeHtml(rec.checkOut || '—')}</td>
+                                            <td class="py-2.5 pe-4 tabular-nums">
+                                                <div class="font-medium text-slate-900 dark:text-slate-100">${escapeHtml(formatHoursClock(work.workingHours))}</div>
+                                                ${balanceLabel ? `<div class="text-[11px] font-medium ${balanceClass}">${escapeHtml(balanceLabel)}</div>` : ''}
+                                            </td>
                                             <td class="py-2.5">${renderStatusBadge(rec.status)}</td>
                                         </tr>
-                                    `).join('')}
+                                    `;
+                                    }).join('')}
                                 </tbody>
                             </table>
-                        ` : '<p class="py-6 text-center text-xs text-slate-400">No attendance records logged for this employee.</p>'}
+                        ` : `<p class="py-6 text-center text-xs text-slate-400">${escapeHtml(t('employees.details.noAttendance'))}</p>`}
                     </div>
 
                     <div class="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Leave History (${leaveRecords.length})</h3>
-                            <a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">View leaves</a>
+                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employees.details.leaveHistory', { count: leaveRecords.length }))}</h3>
+                            <a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employees.details.viewLeaves'))}</a>
                         </div>
                         <div class="mt-3 space-y-2.5">
                             ${leaveRecords.length ? leaveRecords.slice(0, 5).map((lv) => `
                                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
                                     <div>
-                                        <p class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(lv.leaveType)} · ${lv.days} day${lv.days > 1 ? 's' : ''}</p>
+                                        <p class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(translateLeaveType(lv.leaveType))} · ${escapeHtml(t(lv.days > 1 ? 'common.dayMany' : 'common.dayOne', { count: lv.days }))}</p>
                                         <p class="text-slate-500 dark:text-slate-400">${formatDate(lv.startDate)} – ${formatDate(lv.endDate)}</p>
                                     </div>
                                     ${renderStatusBadge(lv.status)}
                                 </div>
-                            `).join('') : '<p class="py-4 text-center text-xs text-slate-400">No leave requests found for this employee.</p>'}
+                            `).join('') : `<p class="py-4 text-center text-xs text-slate-400">${escapeHtml(t('employees.details.noLeaves'))}</p>`}
                         </div>
                     </div>
                 </section>
@@ -205,7 +220,7 @@ function renderDetails() {
     document.getElementById('link-auth-account-btn')?.addEventListener('click', async (event) => {
         const btn = event.currentTarget;
         btn.disabled = true;
-        btn.textContent = 'Creating account...';
+        btn.textContent = t('employees.modal.creatingAccount');
 
         try {
             const account = await createEmployeeAuthAccount({
@@ -224,38 +239,38 @@ function renderDetails() {
                 temporaryPassword: tempPassword,
             });
         } catch (err) {
-            toastError(err.message || 'Unable to create and link authentication account.');
+            toastError(err.message || t('employees.details.linkAuthFailed'));
             btn.disabled = false;
-            btn.textContent = 'Create & Link Auth Account';
+            btn.textContent = t('employees.details.createAndLinkAuth');
         }
     });
 
     document.getElementById('detail-delete-btn')?.addEventListener('click', async () => {
         const confirmed = await confirmDialog({
-            title: 'Delete Employee',
-            message: `Permanently delete ${employee.fullName} (${employee.id}) and their attendance/leave records?`,
-            confirmLabel: 'Delete Employee',
+            title: t('employees.deleteConfirmTitle'),
+            message: t('employees.details.deleteConfirmMsg', { name: employee.fullName, id: employee.id }),
+            confirmLabel: t('employees.deleteConfirmTitle'),
             variant: 'danger',
         });
         if (!confirmed) return;
 
         try {
             deleteEmployee(employee.id);
-            toastSuccess(`Removed ${employee.fullName}.`);
+            toastSuccess(t('employees.removedToast', { name: employee.fullName }));
             window.location.replace('employees.html');
         } catch (err) {
-            toastError(err.message || 'Unable to delete employee.');
+            toastError(err.message || t('employees.details.unableDelete'));
         }
     });
 }
 
 initAdminPage({
     activePage: 'employees',
-    title: 'Employee Profile',
+    titleKey: 'nav.employeeProfile',
     skeleton: 'employee-details',
     breadcrumbs: [
-        { label: 'Employees', href: 'employees.html' },
-        { label: 'Profile' },
+        { labelKey: 'nav.employees', href: 'employees.html' },
+        { labelKey: 'nav.profile' },
     ],
     renderContent: renderDetails,
 });

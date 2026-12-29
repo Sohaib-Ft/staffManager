@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '../config/config.js';
+import { t } from '../i18n/index.js';
 import { datesOverlap, getDateRangeInclusive, getDaysBetweenInclusive, getTodayISO, toCsvAndDownload } from '../utils/helpers.js';
 import { generateUniqueId, readCollection, writeCollection } from '../utils/storage.js';
 import { Rules, validateFields } from '../utils/validation.js';
@@ -48,21 +49,21 @@ export function hasOverlappingApprovedLeave(employeeId, startDate, endDate, excl
 
 export function validateLeavePayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
-        { field: 'employeeId', label: 'Employee', value: payload.employeeId, checks: [Rules.required] },
-        { field: 'leaveType', label: 'Leave type', value: payload.leaveType, checks: [Rules.required] },
-        { field: 'startDate', label: 'Start date', value: payload.startDate, checks: [Rules.required] },
-        { field: 'endDate', label: 'End date', value: payload.endDate, checks: [Rules.required] },
-        { field: 'reason', label: 'Reason', value: payload.reason, checks: [Rules.required] },
+        { field: 'employeeId', label: t('leaves.employee'), value: payload.employeeId, checks: [Rules.required] },
+        { field: 'leaveType', label: t('leaves.leaveType'), value: payload.leaveType, checks: [Rules.required] },
+        { field: 'startDate', label: t('leaves.startDate'), value: payload.startDate, checks: [Rules.required] },
+        { field: 'endDate', label: t('leaves.endDate'), value: payload.endDate, checks: [Rules.required] },
+        { field: 'reason', label: t('leaves.reason'), value: payload.reason, checks: [Rules.required] },
     ]);
 
     if (payload.startDate && payload.endDate && payload.endDate < payload.startDate) {
-        errors.endDate = 'End date cannot be earlier than start date.';
+        errors.endDate = t('validation.endDateBeforeStart');
     }
 
     if (payload.employeeId && payload.startDate && payload.endDate && !errors.endDate) {
         const overlap = hasOverlappingApprovedLeave(payload.employeeId, payload.startDate, payload.endDate, editingId);
         if (overlap) {
-            errors.startDate = `Overlaps with approved leave ${overlap.id} (${overlap.startDate} to ${overlap.endDate}).`;
+            errors.startDate = t('validation.overlapApprovedLeave', { id: overlap.id, startDate: overlap.startDate, endDate: overlap.endDate });
         }
     }
 
@@ -75,7 +76,7 @@ export function validateLeavePayload(payload, editingId = null) {
 export function createLeaveRequest(payload) {
     const validation = validateLeavePayload(payload);
     if (!validation.valid) {
-        const err = new Error('Please fix the highlighted leave request fields.');
+        const err = new Error(t('validation.fixLeaveFields'));
         err.errors = validation.errors;
         throw err;
     }
@@ -164,20 +165,20 @@ export function syncApprovedLeaveWithAttendance(
     { conflictResolution = 'abort', actor = 'Administrator' } = {}
 ) {
     if (!leave || !leave.id || !leave.employeeId) {
-        throw new Error('A valid leave record is required for attendance synchronization.');
+        throw new Error(t('validation.validLeaveRequired'));
     }
     if (leave.status !== 'Approved') {
-        throw new Error('Only Approved leave requests can be synchronized as On Leave.');
+        throw new Error(t('validation.onlyApprovedCanSync'));
     }
 
     const dates = getDateRangeInclusive(leave.startDate, leave.endDate);
     if (!dates.length) {
-        throw new Error('Cannot synchronize leave with an invalid date range.');
+        throw new Error(t('validation.leaveRangeInvalidSync'));
     }
 
     const conflicts = inspectLeaveAttendanceConflicts(leave);
     if (conflicts.length > 0 && conflictResolution === 'abort') {
-        const err = new Error('Existing attendance records conflict with this leave period.');
+        const err = new Error(t('validation.leaveConflictError'));
         err.code = 'LEAVE_ATTENDANCE_CONFLICT';
         err.conflicts = conflicts;
         err.leave = leave;
@@ -419,16 +420,16 @@ export function reconcileLeaveAttendance(leave, { actor = 'Administrator' } = {}
 export function updateApprovedLeaveDates(leaveId, newStartDate, newEndDate, { conflictResolution = 'abort', actor = 'Administrator' } = {}) {
     const leaves = getAllLeaves();
     const index = leaves.findIndex((lv) => lv.id === leaveId);
-    if (index === -1) throw new Error('Leave request not found.');
+    if (index === -1) throw new Error(t('validation.leaveNotFound'));
 
     const current = leaves[index];
     if (!newStartDate || !newEndDate || newEndDate < newStartDate) {
-        throw new Error('End date cannot be earlier than start date.');
+        throw new Error(t('validation.endDateBeforeStart'));
     }
 
     const overlap = hasOverlappingApprovedLeave(current.employeeId, newStartDate, newEndDate, current.id);
     if (overlap) {
-        throw new Error(`Overlaps with approved leave ${overlap.id} (${overlap.startDate} to ${overlap.endDate}).`);
+        throw new Error(t('validation.overlapApprovedLeave', { id: overlap.id, startDate: overlap.startDate, endDate: overlap.endDate }));
     }
 
     const updatedLeave = {
@@ -440,7 +441,7 @@ export function updateApprovedLeaveDates(leaveId, newStartDate, newEndDate, { co
 
     const conflicts = updatedLeave.status === 'Approved' ? inspectLeaveAttendanceConflicts(updatedLeave) : [];
     if (conflicts.length > 0 && conflictResolution === 'abort') {
-        const err = new Error('Existing attendance records conflict with the updated leave dates.');
+        const err = new Error(t('validation.leaveUpdatedRangeConflict'));
         err.code = 'LEAVE_ATTENDANCE_CONFLICT';
         err.conflicts = conflicts;
         err.leave = updatedLeave;
@@ -497,17 +498,17 @@ export function approveLeaveAndSyncAttendance(
     const leaves = getAllLeaves();
     const index = leaves.findIndex((lv) => lv.id === id);
     if (index === -1) {
-        throw new Error('Leave request not found.');
+        throw new Error(t('validation.leaveNotFound'));
     }
 
     const current = leaves[index];
     if (current.endDate < current.startDate) {
-        throw new Error('Cannot approve leave with an invalid date range.');
+        throw new Error(t('validation.cannotApproveInvalidRange'));
     }
 
     const overlap = hasOverlappingApprovedLeave(current.employeeId, current.startDate, current.endDate, current.id);
     if (overlap) {
-        throw new Error(`Cannot approve: overlaps with approved leave ${overlap.id} (${overlap.startDate} to ${overlap.endDate}).`);
+        throw new Error(t('validation.cannotApproveOverlap', { id: overlap.id, startDate: overlap.startDate, endDate: overlap.endDate }));
     }
 
     // Repeated approval: idempotent sync without duplicating leave or attendance records
@@ -519,7 +520,7 @@ export function approveLeaveAndSyncAttendance(
     // Check attendance conflicts before mutating ems_leaves
     const conflicts = inspectLeaveAttendanceConflicts(current);
     if (conflicts.length > 0 && conflictResolution === 'abort') {
-        const err = new Error('Existing attendance records conflict with this leave request.');
+        const err = new Error(t('validation.leaveConflictError'));
         err.code = 'LEAVE_ATTENDANCE_CONFLICT';
         err.conflicts = conflicts;
         err.leave = current;
@@ -578,13 +579,13 @@ export function reviewLeaveRequest(id, status, reviewNote = '', reviewerName = '
     }
 
     if (status !== 'Rejected') {
-        throw new Error('Invalid leave decision status.');
+        throw new Error(t('validation.invalidLeaveDecision'));
     }
 
     const leaves = getAllLeaves();
     const index = leaves.findIndex((lv) => lv.id === id);
     if (index === -1) {
-        throw new Error('Leave request not found.');
+        throw new Error(t('validation.leaveNotFound'));
     }
 
     const current = leaves[index];
@@ -734,13 +735,13 @@ export function cancelPendingLeaveRequest(leaveId, employeeId) {
     const leaves = getAllLeaves();
     const target = leaves.find((lv) => lv.id === leaveId);
     if (!target) {
-        throw new Error('Leave request not found.');
+        throw new Error(t('validation.leaveNotFound'));
     }
     if (target.employeeId !== employeeId) {
-        throw new Error('Unauthorized: you can only cancel your own leave requests.');
+        throw new Error(t('validation.unauthorizedCancelLeave'));
     }
     if (target.status !== 'Pending') {
-        throw new Error('Only pending leave requests can be cancelled.');
+        throw new Error(t('validation.onlyPendingCancel'));
     }
 
     writeCollection(

@@ -1,9 +1,10 @@
 import { renderDataTable } from '../../components/data-table.js';
 import { openEmployeeModal } from '../../components/employee-modal.js';
 import { initAdminPage } from '../../components/layout.js';
-import { setGlobalSearchValue } from '../../components/search.js';
 import { confirmDialog } from '../../components/modal.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
+import { setGlobalSearchValue } from '../../components/search.js';
+import { t, translateStatus } from '../../i18n/index.js';
 import { getAllDepartments } from '../../services/department.service.js';
 import {
     deleteEmployee,
@@ -12,7 +13,7 @@ import {
     exportEmployeesToCsv,
     getEmployeesEnriched,
 } from '../../services/employee.service.js';
-import { formatCurrency, formatDate, renderStatusBadge } from '../../utils/formatters.js';
+import { formatCurrency, formatDate, formatNumber, renderStatusBadge } from '../../utils/formatters.js';
 import { escapeHtml, normalizeSearchText, renderAvatar } from '../../utils/helpers.js';
 import { icon } from '../../utils/icons.js';
 
@@ -67,19 +68,19 @@ function renderSummaryStrip(all, filtered) {
     return `
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Employees</p>
-                <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${all.length}</p>
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.totalEmployees'))}</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${formatNumber(all.length)}</p>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Active Workforce</p>
-                <p class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${activeCount}</p>
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.activeWorkforce'))}</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${formatNumber(activeCount)}</p>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Inactive / Exited</p>
-                <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-700 dark:text-slate-300">${inactiveCount}</p>
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.inactiveExited'))}</p>
+                <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-700 dark:text-slate-300">${formatNumber(inactiveCount)}</p>
             </div>
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Filtered Payroll</p>
+                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.filteredPayroll'))}</p>
                 <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${formatCurrency(payroll)}</p>
             </div>
         </div>
@@ -101,16 +102,16 @@ function renderPage() {
                     <span class="inline-flex h-9 w-9 shrink-0 cursor-pointer select-none items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-all duration-200 hover:rotate-6 hover:scale-110 hover:bg-blue-100 hover:text-blue-700 hover:shadow-sm active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:bg-blue-950/60 dark:text-blue-400 dark:hover:bg-blue-900/70 dark:hover:text-blue-300" tabindex="0">
                         ${icon('users', 'h-5 w-5')}
                     </span>
-                    <span>Employee directory</span>
+                    <span>${escapeHtml(t('employees.directoryTitle'))}</span>
                 </p>
                 <div class="flex flex-wrap items-center gap-2.5">
                     <button type="button" id="export-employees-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                         ${icon('download', 'h-4 w-4 text-slate-500')}
-                        <span>Export CSV</span>
+                        <span>${escapeHtml(t('common.exportCsv'))}</span>
                     </button>
                     <button type="button" id="add-employee-btn" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700">
                         ${icon('user-plus', 'h-4 w-4')}
-                        <span>Add Employee</span>
+                        <span>${escapeHtml(t('employees.addEmployee'))}</span>
                     </button>
                 </div>
             </div>
@@ -120,23 +121,23 @@ function renderPage() {
             <section class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4 dark:border-slate-800">
                     <select id="emp-dept-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <option value="">All Departments</option>
+                        <option value="">${escapeHtml(t('employees.allDepartments'))}</option>
                         ${departments.map((d) => `<option value="${escapeHtml(d.id)}" ${state.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
                     </select>
 
                     <select id="emp-status-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <option value="">All Statuses</option>
-                        ${EMPLOYMENT_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${state.status === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+                        <option value="">${escapeHtml(t('employees.allStatuses'))}</option>
+                        ${EMPLOYMENT_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${state.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
                     </select>
 
                     <select id="emp-type-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <option value="">All Types</option>
-                        ${EMPLOYMENT_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${state.employmentType === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+                        <option value="">${escapeHtml(t('employees.allTypes'))}</option>
+                        ${EMPLOYMENT_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${state.employmentType === typeOpt ? 'selected' : ''}>${escapeHtml(translateStatus(typeOpt))}</option>`).join('')}
                     </select>
 
                     ${(state.search || state.departmentId || state.status || state.employmentType) ? `
                         <button type="button" id="emp-clear-filters" class="h-9 rounded-lg px-2.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40">
-                            Reset filters
+                            ${escapeHtml(t('common.resetFilters'))}
                         </button>
                     ` : ''}
                 </div>
@@ -169,13 +170,13 @@ function renderTable() {
         columns: [
             {
                 key: 'id',
-                label: 'ID',
+                label: t('employees.colId'),
                 sortable: true,
                 render: (emp) => `<span class="font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(emp.id)}</span>`,
             },
             {
                 key: 'fullName',
-                label: 'Employee',
+                label: t('employees.colEmployee'),
                 sortable: true,
                 render: (emp) => `
                     <a href="employee-details.html?id=${encodeURIComponent(emp.id)}" class="flex items-center gap-3 group/emp">
@@ -189,7 +190,7 @@ function renderTable() {
             },
             {
                 key: 'departmentName',
-                label: 'Department & Role',
+                label: t('employees.colDeptRole'),
                 sortable: true,
                 render: (emp) => `
                     <div>
@@ -200,42 +201,42 @@ function renderTable() {
             },
             {
                 key: 'employmentType',
-                label: 'Type',
+                label: t('employees.colType'),
                 sortable: true,
                 render: (emp) => renderStatusBadge(emp.employmentType),
             },
             {
                 key: 'hireDate',
-                label: 'Hire Date',
+                label: t('employees.colHireDate'),
                 sortable: true,
                 render: (emp) => `<span class="tabular-nums text-xs">${formatDate(emp.hireDate)}</span>`,
             },
             {
                 key: 'salary',
-                label: 'Salary',
+                label: t('employees.colSalary'),
                 sortable: true,
                 align: 'right',
                 render: (emp) => `<span class="tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100">${formatCurrency(emp.salary)}</span>`,
             },
             {
                 key: 'status',
-                label: 'Status',
+                label: t('employees.colStatus'),
                 sortable: true,
                 render: (emp) => renderStatusBadge(emp.status),
             },
             {
                 key: 'actions',
-                label: 'Actions',
+                label: t('employees.colActions'),
                 align: 'right',
                 render: (emp) => `
                     <div class="inline-flex items-center justify-end gap-1">
-                        <a href="employee-details.html?id=${encodeURIComponent(emp.id)}" title="View details" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                        <a href="employee-details.html?id=${encodeURIComponent(emp.id)}" title="${escapeHtml(t('common.viewDetails'))}" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
                             ${icon('eye', 'h-4 w-4')}
                         </a>
-                        <button type="button" data-emp-edit="${escapeHtml(emp.id)}" title="Edit employee" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/50 dark:hover:text-blue-400">
+                        <button type="button" data-emp-edit="${escapeHtml(emp.id)}" title="${escapeHtml(t('employees.editEmployee'))}" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/50 dark:hover:text-blue-400">
                             ${icon('pencil', 'h-4 w-4')}
                         </button>
-                        <button type="button" data-emp-delete="${escapeHtml(emp.id)}" title="Delete employee" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400">
+                        <button type="button" data-emp-delete="${escapeHtml(emp.id)}" title="${escapeHtml(t('employees.deleteEmployee'))}" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400">
                             ${icon('trash-2', 'h-4 w-4')}
                         </button>
                     </div>
@@ -269,15 +270,15 @@ function renderTable() {
         emptyState: {
             iconName: state.search ? 'search' : 'users',
             title: state.search
-                ? `Aucun résultat pour « ${state.search} »`
-                : all.length === 0 ? 'No employees yet' : 'No matching employees',
+                ? t('common.noSearchMatchTitle', { query: state.search })
+                : all.length === 0 ? t('employees.emptyTitle') : t('employees.emptyFilteredTitle'),
             description: state.search
-                ? 'Essayez un autre terme de recherche.'
+                ? t('common.noSearchMatchDesc')
                 : all.length === 0
-                ? 'Add your first employee to populate your HR directory.'
-                : 'No employees match the current search and filter criteria.',
+                ? t('employees.emptyDesc')
+                : t('employees.emptyFilteredDesc'),
             actionHtml: all.length === 0
-                ? `<button type="button" id="empty-add-emp-btn" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700">${icon('user-plus', 'h-4 w-4')}<span>Add Employee</span></button>`
+                ? `<button type="button" id="empty-add-emp-btn" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700">${icon('user-plus', 'h-4 w-4')}<span>${escapeHtml(t('employees.addEmployee'))}</span></button>`
                 : '',
         },
     });
@@ -303,9 +304,9 @@ function renderTable() {
             if (!target) return;
 
             const confirmed = await confirmDialog({
-                title: 'Delete Employee',
-                message: `Remove ${target.fullName} (${target.id})? Their associated attendance and leave records will also be removed from Local Storage.`,
-                confirmLabel: 'Delete Employee',
+                title: t('employees.deleteConfirmTitle'),
+                message: t('employees.deleteConfirmMsg', { name: target.fullName, id: target.id }),
+                confirmLabel: t('employees.deleteConfirmTitle'),
                 variant: 'danger',
             });
 
@@ -313,10 +314,10 @@ function renderTable() {
 
             try {
                 deleteEmployee(id);
-                toastSuccess(`Removed ${target.fullName}.`);
+                toastSuccess(t('employees.removedToast', { name: target.fullName }));
                 renderPage();
             } catch (err) {
-                toastError(err.message || 'Could not delete employee.');
+                toastError(err.message || t('employees.deleteFailed'));
             }
         });
     });
@@ -331,11 +332,11 @@ function bindEvents() {
     document.getElementById('export-employees-btn')?.addEventListener('click', () => {
         const { filtered } = getFilteredAndSorted();
         if (!filtered.length) {
-            toastError('No employees to export for the current filters.');
+            toastError(t('employees.noExportToast'));
             return;
         }
         exportEmployeesToCsv(filtered);
-        toastSuccess(`Exported ${filtered.length} employee record(s) to CSV.`);
+        toastSuccess(t('employees.exportedToast', { count: filtered.length }));
     });
 
     document.getElementById('emp-dept-filter')?.addEventListener('change', (e) => {
@@ -376,8 +377,8 @@ function handleGlobalSearch(value) {
 
 initAdminPage({
     activePage: 'employees',
-    title: 'Employees',
-    breadcrumbs: [{ label: 'Employees' }],
+    titleKey: 'nav.employees',
+    breadcrumbs: [{ labelKey: 'nav.employees' }],
     onSearch: handleGlobalSearch,
     renderContent: () => {
         const params = new URLSearchParams(window.location.search);

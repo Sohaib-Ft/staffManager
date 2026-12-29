@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '../config/config.js';
+import { t } from '../i18n/index.js';
 import { toCsvAndDownload } from '../utils/helpers.js';
 import { generateUniqueId, readCollection, writeCollection } from '../utils/storage.js';
 import { Rules, validateFields } from '../utils/validation.js';
@@ -62,16 +63,16 @@ function parseAuthUserId(value) {
 
 export function validateEmployeePayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
-        { field: 'firstName', label: 'First name', value: payload.firstName, checks: [Rules.required] },
-        { field: 'lastName', label: 'Last name', value: payload.lastName, checks: [Rules.required] },
-        { field: 'email', label: 'Email', value: payload.email, checks: [Rules.required, Rules.email] },
-        { field: 'phone', label: 'Phone number', value: payload.phone, checks: [Rules.required, Rules.phone] },
-        { field: 'jobTitle', label: 'Job title', value: payload.jobTitle, checks: [Rules.required] },
-        { field: 'departmentId', label: 'Department', value: payload.departmentId, checks: [Rules.required] },
-        { field: 'employmentType', label: 'Employment type', value: payload.employmentType, checks: [Rules.required] },
-        { field: 'hireDate', label: 'Hire date', value: payload.hireDate, checks: [Rules.required] },
-        { field: 'salary', label: 'Salary', value: payload.salary, checks: [Rules.required, Rules.nonNegativeNumber] },
-        { field: 'status', label: 'Employment status', value: payload.status, checks: [Rules.required] },
+        { field: 'firstName', label: t('employees.modal.firstName'), value: payload.firstName, checks: [Rules.required] },
+        { field: 'lastName', label: t('employees.modal.lastName'), value: payload.lastName, checks: [Rules.required] },
+        { field: 'email', label: t('employees.modal.emailAddress'), value: payload.email, checks: [Rules.required, Rules.email] },
+        { field: 'phone', label: t('employees.modal.phoneNumber'), value: payload.phone, checks: [Rules.required, Rules.phone] },
+        { field: 'jobTitle', label: t('employees.modal.jobTitle'), value: payload.jobTitle, checks: [Rules.required] },
+        { field: 'departmentId', label: t('employees.modal.department'), value: payload.departmentId, checks: [Rules.required] },
+        { field: 'employmentType', label: t('employees.modal.employmentType'), value: payload.employmentType, checks: [Rules.required] },
+        { field: 'hireDate', label: t('employees.modal.hireDate'), value: payload.hireDate, checks: [Rules.required] },
+        { field: 'salary', label: t('employees.colSalary'), value: payload.salary, checks: [Rules.required, Rules.nonNegativeNumber] },
+        { field: 'status', label: t('employees.modal.employmentStatus'), value: payload.status, checks: [Rules.required] },
     ]);
 
     const normalizedEmail = String(payload.email || '').trim().toLowerCase();
@@ -79,12 +80,12 @@ export function validateEmployeePayload(payload, editingId = null) {
         (emp) => emp.id !== editingId && String(emp.email || '').trim().toLowerCase() === normalizedEmail
     );
     if (duplicate) {
-        errors.email = 'An employee with this email address already exists.';
+        errors.email = t('validation.duplicateEmployeeEmail');
     }
 
     const authUserId = parseAuthUserId(payload.authUserId);
     if (Number.isNaN(authUserId)) {
-        errors.authUserId = 'Linked authentication user ID must be a positive integer.';
+        errors.authUserId = t('validation.invalidAuthUserId');
     } else if (authUserId !== null) {
         const duplicateAuthLink = getAllEmployees().find(
             (emp) => emp.id !== editingId
@@ -93,12 +94,12 @@ export function validateEmployeePayload(payload, editingId = null) {
                 && Number(emp.authUserId) === authUserId
         );
         if (duplicateAuthLink) {
-            errors.authUserId = `Authentication account #${authUserId} is already linked to ${duplicateAuthLink.id}.`;
+            errors.authUserId = t('validation.duplicateAuthLink', { id: authUserId, employeeId: duplicateAuthLink.id });
         }
     }
 
     if (payload.emergencyContact?.phone) {
-        const phoneErr = Rules.phone(payload.emergencyContact.phone, 'Emergency phone');
+        const phoneErr = Rules.phone(payload.emergencyContact.phone, t('employees.modal.contactPhone'));
         if (phoneErr) {
             errors.emergencyPhone = phoneErr;
         }
@@ -140,7 +141,7 @@ function normalizeEmployeeFields(payload) {
 export function createEmployee(payload) {
     const validation = validateEmployeePayload(payload);
     if (!validation.valid) {
-        const err = new Error('Please fix the highlighted employee fields.');
+        const err = new Error(t('validation.fixEmployeeFields'));
         err.errors = validation.errors;
         throw err;
     }
@@ -155,7 +156,7 @@ export function createEmployee(payload) {
 
     const verified = getEmployeeById(employee.id);
     if (!verified) {
-        throw new Error('Employee record could not be verified in Local Storage after saving.');
+        throw new Error(t('validation.employeeSaveVerifyFailed'));
     }
 
     logActivity({
@@ -172,7 +173,7 @@ export function updateEmployee(id, payload) {
     const employees = getAllEmployees();
     const index = employees.findIndex((emp) => emp.id === id);
     if (index === -1) {
-        throw new Error('Employee not found.');
+        throw new Error(t('validation.employeeNotFound'));
     }
 
     const mergedPayload = {
@@ -182,7 +183,7 @@ export function updateEmployee(id, payload) {
 
     const validation = validateEmployeePayload(mergedPayload, id);
     if (!validation.valid) {
-        const err = new Error('Please fix the highlighted employee fields.');
+        const err = new Error(t('validation.fixEmployeeFields'));
         err.errors = validation.errors;
         throw err;
     }
@@ -216,20 +217,20 @@ export function updateEmployeeOwnPreferences(employeeId, payload = {}) {
     const employees = getAllEmployees();
     const index = employees.findIndex((emp) => emp.id === employeeId);
     if (index === -1) {
-        throw new Error('Employee profile not found.');
+        throw new Error(t('validation.employeeProfileNotFound'));
     }
 
     const { valid, errors } = validateFields([
-        { field: 'phone', label: 'Phone number', value: payload.phone, checks: [Rules.required, Rules.phone] },
+        { field: 'phone', label: t('employees.modal.phoneNumber'), value: payload.phone, checks: [Rules.required, Rules.phone] },
     ]);
 
     if (payload.emergencyContact?.phone) {
-        const errMsg = Rules.phone(payload.emergencyContact.phone, 'Emergency phone');
+        const errMsg = Rules.phone(payload.emergencyContact.phone, t('employees.modal.contactPhone'));
         if (errMsg) errors.emergencyPhone = errMsg;
     }
 
     if (!valid || Object.keys(errors).length > 0) {
-        const err = new Error('Please fix the highlighted profile fields.');
+        const err = new Error(t('validation.fixEmployeeFields'));
         err.errors = errors;
         throw err;
     }
@@ -268,17 +269,17 @@ export function linkEmployeeAuthAccount(employeeId, authUserId) {
     const employees = getAllEmployees();
     const index = employees.findIndex((emp) => emp.id === employeeId);
     if (index === -1) {
-        throw new Error('Employee not found.');
+        throw new Error(t('validation.employeeNotFound'));
     }
 
     const parsedId = parseAuthUserId(authUserId);
     if (parsedId === null || Number.isNaN(parsedId)) {
-        throw new Error('A valid positive authUserId is required.');
+        throw new Error(t('validation.invalidAuthUserId'));
     }
 
     const existingOwner = getEmployeeByAuthUserId(parsedId);
     if (existingOwner && existingOwner.id !== employeeId) {
-        throw new Error(`Authentication account #${parsedId} is already linked to ${existingOwner.id}.`);
+        throw new Error(t('validation.duplicateAuthLink', { id: parsedId, employeeId: existingOwner.id }));
     }
 
     const next = [...employees];
@@ -302,7 +303,7 @@ export function deleteEmployee(id) {
     const employees = getAllEmployees();
     const target = employees.find((emp) => emp.id === id);
     if (!target) {
-        throw new Error('Employee not found.');
+        throw new Error(t('validation.employeeNotFound'));
     }
 
     writeCollection(STORAGE_KEYS.EMPLOYEES, employees.filter((emp) => emp.id !== id));

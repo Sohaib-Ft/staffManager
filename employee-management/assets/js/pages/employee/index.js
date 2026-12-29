@@ -1,10 +1,11 @@
 import { renderBarChart, renderDonutChart } from '../../components/charts.js';
 import { initEmployeePage } from '../../components/layout.js';
+import { getIntlLocale, t, translateLeaveType, translateStatus } from '../../i18n/index.js';
 import { getEmployeeActivities } from '../../services/activity.service.js';
 import { getEmployeeAttendance, getEmployeeAttendanceSummary } from '../../services/attendance.service.js';
 import { getEmployeeWithDepartment } from '../../services/employee.service.js';
 import { getEmployeeLeaves, getEmployeeLeaveStatistics } from '../../services/leave.service.js';
-import { formatDate, formatHours, formatRelativeTime, renderStatusBadge } from '../../utils/formatters.js';
+import { formatDate, formatHours, formatNumber, formatRelativeTime, renderStatusBadge } from '../../utils/formatters.js';
 import { escapeHtml, normalizeSearchText, renderAvatar } from '../../utils/helpers.js';
 import { icon } from '../../utils/icons.js';
 import { animateCounter } from '../../utils/skeleton.js';
@@ -15,12 +16,13 @@ let searchQuery = new URLSearchParams(window.location.search).get('q')?.trim() |
 
 function buildMonthlyAttendanceSeries(records) {
     const now = new Date();
+    const locale = getIntlLocale();
     const months = [];
     for (let i = 5; i >= 0; i -= 1) {
         const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
-        const shortLabel = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(dt);
-        const label = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(dt);
+        const shortLabel = new Intl.DateTimeFormat(locale, { month: 'short' }).format(dt);
+        const label = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(dt);
         const monthHours = records
             .filter((r) => String(r.date || '').startsWith(key))
             .reduce((sum, r) => sum + (Number(r.workingHours) || 0), 0);
@@ -37,6 +39,7 @@ function buildMonthlyAttendanceSeries(records) {
 }
 
 function renderKpiCard({ label, value, subtext, iconName, accentClass, animate = false }) {
+    const displayVal = typeof value === 'number' ? formatNumber(value) : String(value);
     return `
         <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
             <div class="flex items-start justify-between gap-2">
@@ -45,7 +48,7 @@ function renderKpiCard({ label, value, subtext, iconName, accentClass, animate =
                     ${icon(iconName, 'h-4 w-4')}
                 </span>
             </div>
-            <p class="mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-100" data-kpi-counter="${escapeHtml(String(value))}">${animate ? '0' : escapeHtml(String(value))}</p>
+            <p class="mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-slate-100" ${animate ? `data-kpi-counter="${escapeHtml(String(value))}"` : ''}>${animate ? '0' : escapeHtml(displayVal)}</p>
             ${subtext ? `<p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(subtext)}</p>` : ''}
         </article>
     `;
@@ -67,7 +70,7 @@ function renderDashboard() {
 
     const q = normalizeSearchText(searchQuery);
     const visibleLeaves = q
-        ? ownLeaves.filter((l) => normalizeSearchText(`${l.id} ${l.leaveType} ${l.status} ${l.startDate} ${l.reason}`).includes(q))
+        ? ownLeaves.filter((l) => normalizeSearchText(`${l.id} ${l.leaveType} ${translateLeaveType(l.leaveType)} ${l.status} ${translateStatus(l.status)} ${l.startDate} ${l.reason}`).includes(q))
         : ownLeaves;
     const visibleActivities = q
         ? ownActivities.filter((a) => normalizeSearchText(`${a.title} ${a.description} ${a.module}`).includes(q))
@@ -82,7 +85,7 @@ function renderDashboard() {
                         ${renderAvatar(employee, 'h-14 w-14 text-base')}
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2.5">
-                                <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">Welcome back, ${escapeHtml(employee.fullName)}</h2>
+                                <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.dashboard.welcome', { name: employee.fullName }))}</h2>
                                 ${renderStatusBadge(employee.status)}
                             </div>
                             <p class="mt-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -94,70 +97,74 @@ function renderDashboard() {
                     <div class="flex flex-wrap items-center gap-2">
                         <a href="attendance.html" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                             ${icon('clock', 'h-3.5 w-3.5 text-blue-600 dark:text-blue-400')}
-                            <span>View Attendance</span>
+                            <span>${escapeHtml(t('employeePortal.dashboard.viewAttendance'))}</span>
                         </a>
                         <a href="leaves.html?action=new" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
                             ${icon('plus', 'h-3.5 w-3.5')}
-                            <span>Submit Leave Request</span>
+                            <span>${escapeHtml(t('employeePortal.dashboard.submitLeave'))}</span>
                         </a>
                         <a href="reports.html" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                             ${icon('bar-chart-3', 'h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400')}
-                            <span>View Reports</span>
+                            <span>${escapeHtml(t('employeePortal.dashboard.viewReports'))}</span>
                         </a>
                         <a href="settings.html" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                             ${icon('settings', 'h-3.5 w-3.5 text-slate-500')}
-                            <span>Open Settings</span>
+                            <span>${escapeHtml(t('employeePortal.dashboard.openSettings'))}</span>
                         </a>
                     </div>
                 </div>
             </section>
 
-            <!-- 6 Personal KPI Cards -->
-            <section class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+            <!-- Personal attendance and leave KPIs -->
+            <section class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-7">
                 ${renderKpiCard({
-                    label: 'Total Present Days',
+                    label: t('employeePortal.dashboard.kpis.presentDays'),
                     value: attSummary.Present,
-                    subtext: `${attSummary['Half-day']} half-day(s)`,
+                    subtext: t('employeePortal.dashboard.kpis.halfDaySub', { count: attSummary['Half-day'] }),
                     iconName: 'check-circle-2',
                     accentClass: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
                     animate: shouldAnimate,
                 })}
                 ${renderKpiCard({
-                    label: 'Total Absent Days',
+                    label: t('employeePortal.dashboard.kpis.absentDays'),
                     value: attSummary.Absent,
-                    subtext: `${attSummary.totalRecords} total logs`,
+                    subtext: t('employeePortal.dashboard.kpis.totalLogsSub', { count: attSummary.totalRecords }),
                     iconName: 'alert-circle',
                     accentClass: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400',
                     animate: shouldAnimate,
                 })}
                 ${renderKpiCard({
-                    label: 'Late Arrivals',
+                    label: t('employeePortal.dashboard.kpis.lateArrivals'),
                     value: attSummary.Late,
-                    subtext: 'Recorded late check-ins',
+                    subtext: t('employeePortal.dashboard.kpis.lateSub'),
                     iconName: 'clock',
                     accentClass: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
                     animate: shouldAnimate,
                 })}
                 ${renderKpiCard({
-                    label: 'Total Working Hours',
-                    value: `${attSummary.totalHours}h`,
-                    subtext: formatHours(attSummary.totalHours),
+                    label: t('employeePortal.dashboard.kpis.workingHours'),
+                    value: formatHours(attSummary.totalHours),
                     iconName: 'activity',
                     accentClass: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400',
-                    animate: shouldAnimate,
                 })}
                 ${renderKpiCard({
-                    label: 'Pending Leave Requests',
+                    label: t('employeePortal.dashboard.kpis.averageHours'),
+                    value: formatHours(attSummary.averageHours),
+                    iconName: 'clock',
+                    accentClass: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
+                })}
+                ${renderKpiCard({
+                    label: t('employeePortal.dashboard.kpis.pendingLeaves'),
                     value: leaveStats.pending,
-                    subtext: `${leaveStats.total} total submitted`,
+                    subtext: t('employeePortal.dashboard.kpis.totalSubmittedSub', { count: leaveStats.total }),
                     iconName: 'calendar-days',
                     accentClass: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
                     animate: shouldAnimate,
                 })}
                 ${renderKpiCard({
-                    label: 'Approved Leave Requests',
+                    label: t('employeePortal.dashboard.kpis.approvedLeaves'),
                     value: leaveStats.approved,
-                    subtext: `${leaveStats.totalApprovedDays} day(s) approved`,
+                    subtext: t('employeePortal.dashboard.kpis.approvedDaysSub', { count: leaveStats.totalApprovedDays }),
                     iconName: 'user-check',
                     accentClass: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
                     animate: shouldAnimate,
@@ -169,10 +176,10 @@ function renderDashboard() {
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div class="mb-4 flex items-center justify-between">
                         <div>
-                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Monthly Attendance Overview</h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">Your logged hours over the last 6 months</p>
+                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.dashboard.charts.monthlyOverview'))}</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.dashboard.charts.monthlyOverviewSub'))}</p>
                         </div>
-                        <a href="attendance.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">Details</a>
+                        <a href="attendance.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employeePortal.dashboard.charts.details'))}</a>
                     </div>
                     <div id="emp-chart-monthly"></div>
                 </div>
@@ -180,10 +187,10 @@ function renderDashboard() {
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div class="mb-4 flex items-center justify-between">
                         <div>
-                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Attendance Status</h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">Breakdown across ${ownAttendance.length} record(s)</p>
+                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.dashboard.charts.attStatus'))}</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.dashboard.charts.attStatusSub', { count: ownAttendance.length }))}</p>
                         </div>
-                        <a href="reports.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">Report</a>
+                        <a href="reports.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employeePortal.dashboard.charts.report'))}</a>
                     </div>
                     <div id="emp-chart-att-status"></div>
                 </div>
@@ -191,10 +198,10 @@ function renderDashboard() {
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div class="mb-4 flex items-center justify-between">
                         <div>
-                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Leave Requests by Status</h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">${leaveStats.approved} approved · ${leaveStats.pending} pending · ${leaveStats.rejected} rejected</p>
+                            <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.dashboard.charts.leavesByStatus'))}</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.dashboard.charts.leavesByStatusSub', { approved: leaveStats.approved, pending: leaveStats.pending, rejected: leaveStats.rejected }))}</p>
                         </div>
-                        <a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">Manage</a>
+                        <a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employeePortal.dashboard.charts.manage'))}</a>
                     </div>
                     <div id="emp-chart-leaves"></div>
                 </div>
@@ -204,28 +211,28 @@ function renderDashboard() {
             <section class="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div class="mb-4 flex items-center justify-between">
-                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">My Recent Leave Requests (${visibleLeaves.length})</h3>
-                        <a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">View all</a>
+                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.dashboard.panels.recentLeaves', { count: visibleLeaves.length }))}</h3>
+                        <a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employeePortal.dashboard.panels.viewAll'))}</a>
                     </div>
                     ${visibleLeaves.length ? `
                         <div class="divide-y divide-slate-100 dark:divide-slate-800">
                             ${visibleLeaves.slice(0, 5).map((lv) => `
                                 <div class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                     <div class="min-w-0">
-                                        <p class="text-xs font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(lv.leaveType)} <span class="font-mono text-[11px] font-normal text-slate-400">(${escapeHtml(lv.id)})</span></p>
-                                        <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${formatDate(lv.startDate)} – ${formatDate(lv.endDate)} · ${lv.days} day${lv.days > 1 ? 's' : ''}</p>
+                                        <p class="text-xs font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(translateLeaveType(lv.leaveType))} <span class="font-mono text-[11px] font-normal text-slate-400">(${escapeHtml(lv.id)})</span></p>
+                                        <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${formatDate(lv.startDate)} – ${formatDate(lv.endDate)} · ${escapeHtml(t(lv.days > 1 ? 'common.dayMany' : 'common.dayOne', { count: lv.days }))}</p>
                                     </div>
                                     ${renderStatusBadge(lv.status)}
                                 </div>
                             `).join('')}
                         </div>
-                    ` : '<p class="py-8 text-center text-xs text-slate-400">No leave requests match your current view.</p>'}
+                    ` : `<p class="py-8 text-center text-xs text-slate-400">${escapeHtml(t('employeePortal.dashboard.panels.noLeaves'))}</p>`}
                 </div>
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div class="mb-4 flex items-center justify-between">
-                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">My Recent Activity</h3>
-                        <span class="text-[11px] text-slate-400">Personal log</span>
+                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.dashboard.panels.recentActivity'))}</h3>
+                        <span class="text-[11px] text-slate-400">${escapeHtml(t('employeePortal.dashboard.panels.personalLog'))}</span>
                     </div>
                     ${visibleActivities.length ? `
                         <div class="space-y-3">
@@ -247,7 +254,7 @@ function renderDashboard() {
                                 </div>
                             `).join('')}
                         </div>
-                    ` : '<p class="py-8 text-center text-xs text-slate-400">No personal activity recorded yet.</p>'}
+                    ` : `<p class="py-8 text-center text-xs text-slate-400">${escapeHtml(t('employeePortal.dashboard.panels.noActivity'))}</p>`}
                 </div>
             </section>
         </div>
@@ -263,36 +270,36 @@ function renderDashboard() {
     renderBarChart(
         document.getElementById('emp-chart-monthly'),
         buildMonthlyAttendanceSeries(ownAttendance),
-        { emptyMessage: 'No attendance hours logged over the past 6 months.', valueSuffix: 'h', animate: shouldAnimate }
+        { emptyMessage: t('employeePortal.dashboard.charts.emptyMonthly'), valueSuffix: 'h', animate: shouldAnimate }
     );
 
     renderDonutChart(
         document.getElementById('emp-chart-att-status'),
         [
-            { label: 'Present', value: attSummary.Present, color: '#10b981' },
-            { label: 'Late', value: attSummary.Late, color: '#f59e0b' },
-            { label: 'Half-day', value: attSummary['Half-day'], color: '#3b82f6' },
-            { label: 'On Leave', value: attSummary['On Leave'] || 0, color: '#6366f1' },
-            { label: 'Absent', value: attSummary.Absent, color: '#ef4444' },
+            { label: translateStatus('Present'), value: attSummary.Present, color: '#10b981' },
+            { label: translateStatus('Late'), value: attSummary.Late, color: '#f59e0b' },
+            { label: translateStatus('Half-day'), value: attSummary['Half-day'], color: '#3b82f6' },
+            { label: translateStatus('On Leave'), value: attSummary['On Leave'] || 0, color: '#6366f1' },
+            { label: translateStatus('Absent'), value: attSummary.Absent, color: '#ef4444' },
         ],
-        { centerLabel: 'Records', emptyMessage: 'No personal attendance records yet.', animate: shouldAnimate }
+        { centerLabel: t('employeePortal.dashboard.charts.recordsCenter'), emptyMessage: t('employeePortal.dashboard.charts.emptyStatus'), animate: shouldAnimate }
     );
 
     renderDonutChart(
         document.getElementById('emp-chart-leaves'),
         [
-            { label: 'Pending', value: leaveStats.pending, color: '#f59e0b' },
-            { label: 'Approved', value: leaveStats.approved, color: '#10b981' },
-            { label: 'Rejected', value: leaveStats.rejected, color: '#ef4444' },
+            { label: translateStatus('Pending'), value: leaveStats.pending, color: '#f59e0b' },
+            { label: translateStatus('Approved'), value: leaveStats.approved, color: '#10b981' },
+            { label: translateStatus('Rejected'), value: leaveStats.rejected, color: '#ef4444' },
         ],
-        { centerLabel: 'Requests', emptyMessage: 'No leave requests submitted yet.', animate: shouldAnimate }
+        { centerLabel: t('employeePortal.dashboard.charts.requestsCenter'), emptyMessage: t('employeePortal.dashboard.charts.emptyLeaves'), animate: shouldAnimate }
     );
 }
 
 initEmployeePage({
     activePage: 'dashboard',
-    title: 'My Dashboard',
-    breadcrumbs: [{ label: 'Dashboard' }],
+    titleKey: 'nav.myDashboard',
+    breadcrumbs: [{ labelKey: 'nav.dashboard' }],
     onSearch: (val) => {
         searchQuery = val;
         renderDashboard();

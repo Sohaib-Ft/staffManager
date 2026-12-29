@@ -1,5 +1,6 @@
 import { initEmployeePage } from '../../components/layout.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
+import { getLanguage, LANGUAGE_OPTIONS, setLanguage, t, translateStatus } from '../../i18n/index.js';
 import { changePassword } from '../../services/auth.service.js';
 import { getEmployeeWithDepartment, updateEmployeeOwnPreferences } from '../../services/employee.service.js';
 import { getSettings, updateSettings } from '../../services/settings.service.js';
@@ -18,6 +19,34 @@ function readonlyClass() {
     return 'mt-1.5 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400';
 }
 
+function snapshotFormDrafts() {
+    const draft = {};
+    for (const formId of ['emp-profile-form', 'emp-password-form']) {
+        const form = document.getElementById(formId);
+        if (!form) continue;
+        draft[formId] = {};
+        form.querySelectorAll('input[name], textarea[name], select[name]').forEach((el) => {
+            if (!el.disabled && !el.readOnly && el.type !== 'file') {
+                draft[formId][el.name] = el.value;
+            }
+        });
+    }
+    return draft;
+}
+
+function restoreFormDrafts(draft) {
+    for (const [formId, fields] of Object.entries(draft || {})) {
+        const form = document.getElementById(formId);
+        if (!form) continue;
+        for (const [name, value] of Object.entries(fields)) {
+            const el = form.elements.namedItem(name);
+            if (el && typeof value === 'string') {
+                el.value = value;
+            }
+        }
+    }
+}
+
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content || !pageContext) return;
@@ -25,8 +54,10 @@ function renderPage() {
     const employee = getEmployeeWithDepartment(pageContext.getEmployee() || pageContext.employee);
     if (!employee) return;
 
+    const existingDraft = snapshotFormDrafts();
     const user = pageContext.user || {};
     const settings = getSettings();
+    const currentLang = getLanguage();
 
     content.innerHTML = `
         <div class="mx-auto max-w-4xl space-y-6">
@@ -34,66 +65,66 @@ function renderPage() {
                 <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                     ${icon('settings', 'h-5 w-5')}
                 </span>
-                <span>My Settings</span>
+                <span>${escapeHtml(t('employeePortal.settings.heading'))}</span>
             </p>
 
             <!-- Account Information (Read-only) -->
             <section id="profile" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Account &amp; Employment Identity</h2>
-                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Verified account and HR assignment details (managed by HR &amp; Authentication).</p>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.settings.identityTitle'))}</h2>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.settings.identitySubtitle'))}</p>
 
                 <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Full Name</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.fullName'))}</label>
                         <input type="text" readonly disabled value="${escapeHtml(employee.fullName)}" class="${readonlyClass()}">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Email</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.email'))}</label>
                         <input type="email" readonly disabled value="${escapeHtml(user.email || employee.email)}" class="${readonlyClass()}">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Role</label>
-                        <input type="text" readonly disabled value="Employee" class="${readonlyClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.role'))}</label>
+                        <input type="text" readonly disabled value="${escapeHtml(t('nav.employee'))}" class="${readonlyClass()}">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Employee ID</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.employeeId'))}</label>
                         <input type="text" readonly disabled value="${escapeHtml(employee.id)}" class="${readonlyClass()} font-mono">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Department &amp; Job Title</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.deptAndTitle'))}</label>
                         <input type="text" readonly disabled value="${escapeHtml(`${employee.departmentName} · ${employee.jobTitle}`)}" class="${readonlyClass()}">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Status &amp; Hire Date</label>
-                        <input type="text" readonly disabled value="${escapeHtml(`${employee.status} · ${formatDate(employee.hireDate)}`)}" class="${readonlyClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.statusAndHire'))}</label>
+                        <input type="text" readonly disabled value="${escapeHtml(`${translateStatus(employee.status)} · ${formatDate(employee.hireDate)}`)}" class="${readonlyClass()}">
                     </div>
                 </div>
             </section>
 
             <!-- Permitted Personal Contact Preferences -->
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Personal Contact Preferences</h2>
-                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Update your personal contact details, avatar, and emergency contact.</p>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.settings.contactTitle'))}</h2>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.settings.contactSubtitle'))}</p>
 
                 <form id="emp-profile-form" novalidate class="mt-5 space-y-4">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Phone number <span class="text-rose-500">*</span></label>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.phone'))} <span class="text-rose-500">*</span></label>
                             <input name="phone" type="tel" required value="${escapeHtml(employee.phone || '')}" class="${inputClass()}">
                             <p data-error-for="phone" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Address</label>
-                            <input name="address" type="text" value="${escapeHtml(employee.address || '')}" placeholder="Street, city, state" class="${inputClass()}">
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.address'))}</label>
+                            <input name="address" type="text" value="${escapeHtml(employee.address || '')}" placeholder="${escapeHtml(t('employeePortal.settings.addressPlaceholder'))}" class="${inputClass()}">
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Profile photo (URL or upload)</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.profilePhoto'))}</label>
                         <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
                             <input name="photo" id="emp-self-photo-url" type="url" value="${escapeHtml(employee.photo || '')}" placeholder="https://..." class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                             <label class="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                                Upload Photo
+                                ${escapeHtml(t('employeePortal.settings.uploadPhoto'))}
                                 <input id="emp-self-photo-file" type="file" accept="image/*" class="hidden">
                             </label>
                         </div>
@@ -101,88 +132,104 @@ function renderPage() {
 
                     <div class="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3 dark:border-slate-800">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Emergency Contact Name</label>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.emergencyName'))}</label>
                             <input name="emergencyName" type="text" value="${escapeHtml(employee.emergencyContact?.name || '')}" class="${inputClass()}">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Emergency Phone</label>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.emergencyPhone'))}</label>
                             <input name="emergencyPhone" type="tel" value="${escapeHtml(employee.emergencyContact?.phone || '')}" class="${inputClass()}">
                             <p data-error-for="emergencyPhone" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Relationship</label>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.relationship'))}</label>
                             <input name="emergencyRelationship" type="text" value="${escapeHtml(employee.emergencyContact?.relationship || '')}" class="${inputClass()}">
                         </div>
                     </div>
 
                     <div class="flex justify-end pt-1">
-                        <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">Save Preferences</button>
+                        <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">${escapeHtml(t('employeePortal.settings.savePreferences'))}</button>
                     </div>
                 </form>
             </section>
 
-            <!-- Appearance -->
+            <!-- Appearance & Language -->
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Appearance &amp; Layout</h2>
-                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Choose your color theme and default desktop sidebar state.</p>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('settings.appearanceTitle'))}</h2>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('settings.appearanceSubtitle'))}</p>
 
                 <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Theme mode</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('settings.themeMode'))}</label>
                         <div class="mt-2 grid grid-cols-2 gap-2.5">
                             <button type="button" data-theme-choice="light" class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${settings.theme === 'light' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}">
                                 ${icon('sun', 'h-4 w-4')}
-                                <span>Light Mode</span>
+                                <span>${escapeHtml(t('settings.lightMode'))}</span>
                             </button>
                             <button type="button" data-theme-choice="dark" class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${settings.theme === 'dark' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}">
                                 ${icon('moon', 'h-4 w-4')}
-                                <span>Dark Mode</span>
+                                <span>${escapeHtml(t('settings.darkMode'))}</span>
                             </button>
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Sidebar preference</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('settings.sidebarPref'))}</label>
                         <div class="mt-2 grid grid-cols-2 gap-2.5">
                             <button type="button" data-sidebar-choice="expanded" class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${!settings.sidebarCollapsed ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}">
-                                ${icon('panel-left-open', 'h-4 w-4')}
-                                <span>Expanded</span>
+                                ${icon('panel-left-open', 'h-4 w-4 rtl-flip')}
+                                <span>${escapeHtml(t('settings.expanded'))}</span>
                             </button>
                             <button type="button" data-sidebar-choice="collapsed" class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${settings.sidebarCollapsed ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}">
-                                ${icon('panel-left-close', 'h-4 w-4')}
-                                <span>Collapsed</span>
+                                ${icon('panel-left-close', 'h-4 w-4 rtl-flip')}
+                                <span>${escapeHtml(t('settings.collapsed'))}</span>
                             </button>
                         </div>
+                    </div>
+                </div>
+
+                <div class="mt-5 border-t border-slate-100 pt-5 dark:border-slate-800">
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('languages.label'))}</label>
+                    <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('languages.description'))}</p>
+                    <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                        ${LANGUAGE_OPTIONS.map((opt) => {
+                            const active = opt.code === currentLang;
+                            return `
+                                <button type="button" data-settings-lang="${escapeHtml(opt.code)}" class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${active ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}">
+                                    <span class="text-sm leading-none" aria-hidden="true">${opt.flag}</span>
+                                    <span>${escapeHtml(opt.nativeLabel)}</span>
+                                </button>
+                            `;
+                        }).join('')}
                     </div>
                 </div>
             </section>
 
             <!-- Security (Laravel Sanctum Change Password) -->
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Security &amp; Password</h2>
-                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Password changes are verified and stored directly by the Laravel Authentication Microservice.</p>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('employeePortal.settings.securityTitle'))}</h2>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.settings.securitySubtitle'))}</p>
 
                 <form id="emp-password-form" novalidate class="mt-5 space-y-4">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Current password</label>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.currentPassword'))}</label>
                             <input name="current_password" type="password" autocomplete="current-password" required class="${inputClass()}">
                             <p data-error-for="current_password" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">New password</label>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.newPassword'))}</label>
                             <input name="password" type="password" autocomplete="new-password" required minlength="8" class="${inputClass()}">
                             <p data-error-for="password" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Confirm new password</label>
+                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.settings.confirmNewPassword'))}</label>
                             <input name="password_confirmation" type="password" autocomplete="new-password" required minlength="8" class="${inputClass()}">
                             <p data-error-for="password_confirmation" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                         </div>
                     </div>
                     <div class="flex justify-end pt-1">
                         <button type="submit" id="emp-change-pwd-btn" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700">
-                            Update Password
+                            ${escapeHtml(t('employeePortal.settings.updatePassword'))}
                         </button>
                     </div>
                 </form>
@@ -190,6 +237,7 @@ function renderPage() {
         </div>
     `;
 
+    restoreFormDrafts(existingDraft);
     bindEvents(employee);
 }
 
@@ -198,7 +246,7 @@ function bindEvents(employee) {
         const file = e.target.files?.[0];
         if (!file) return;
         if (file.size > 400 * 1024) {
-            toastError('Image must be smaller than 400 KB for Local Storage persistence.');
+            toastError(t('validation.imageTooLarge'));
             return;
         }
         const reader = new FileReader();
@@ -229,11 +277,11 @@ function bindEvents(employee) {
                 },
             });
             pageContext?.refreshShell?.();
-            toastSuccess('Personal contact preferences saved.');
+            toastSuccess(t('employeePortal.settings.preferencesSaved'));
             renderPage();
         } catch (err) {
             if (err.errors) applyFormErrors(form, err.errors);
-            toastError(err.message || 'Unable to save preferences.');
+            toastError(err.message || t('employeePortal.settings.unableSavePreferences'));
         }
     });
 
@@ -242,7 +290,7 @@ function bindEvents(employee) {
             const theme = btn.getAttribute('data-theme-choice');
             updateSettings({ theme });
             pageContext?.refreshShell?.();
-            toastSuccess(`Switched to ${theme} mode.`);
+            toastSuccess(t('settings.switchedTheme', { theme: theme === 'dark' ? t('settings.darkMode') : t('settings.lightMode') }));
             renderPage();
         });
     });
@@ -252,8 +300,17 @@ function bindEvents(employee) {
             const collapsed = btn.getAttribute('data-sidebar-choice') === 'collapsed';
             updateSettings({ sidebarCollapsed: collapsed });
             pageContext?.refreshShell?.();
-            toastSuccess(`Sidebar default set to ${collapsed ? 'collapsed' : 'expanded'}.`);
+            toastSuccess(t('settings.sidebarPrefToast', { mode: collapsed ? t('settings.collapsed') : t('settings.expanded') }));
             renderPage();
+        });
+    });
+
+    document.querySelectorAll('[data-settings-lang]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const lang = btn.getAttribute('data-settings-lang');
+            if (lang) {
+                await setLanguage(lang);
+            }
         });
     });
 
@@ -269,12 +326,12 @@ function bindEvents(employee) {
         const passwordConfirmation = String(fd.get('password_confirmation') || '');
 
         const errors = {};
-        if (!currentPassword) errors.current_password = 'Current password is required.';
-        if (password.length < 8) errors.password = 'New password must be at least 8 characters.';
+        if (!currentPassword) errors.current_password = t('employeePortal.settings.currentPwdRequired');
+        if (password.length < 8) errors.password = t('employeePortal.settings.newPwdMin8');
         if (password && currentPassword && password === currentPassword) {
-            errors.password = 'New password must differ from your current password.';
+            errors.password = t('employeePortal.settings.newPwdMustDiffer');
         }
-        if (password !== passwordConfirmation) errors.password_confirmation = 'Passwords do not match.';
+        if (password !== passwordConfirmation) errors.password_confirmation = t('employeePortal.settings.pwdsDoNotMatch');
 
         if (Object.keys(errors).length > 0) {
             applyFormErrors(form, errors);
@@ -283,13 +340,13 @@ function bindEvents(employee) {
 
         if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = 'Updating...';
+            submitBtn.textContent = t('employeePortal.settings.updating');
         }
 
         try {
             await changePassword({ currentPassword, password, passwordConfirmation });
             form.reset();
-            toastSuccess('Password updated via Laravel Authentication.');
+            toastSuccess(t('employeePortal.settings.passwordUpdated'));
         } catch (err) {
             const apiErrors = err.data?.errors;
             if (apiErrors && typeof apiErrors === 'object') {
@@ -299,11 +356,11 @@ function bindEvents(employee) {
                 }
                 applyFormErrors(form, mapped);
             }
-            toastError(err.message || 'Unable to update password.');
+            toastError(err.message || t('employeePortal.settings.unableUpdatePassword'));
         } finally {
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = 'Update Password';
+                submitBtn.textContent = t('employeePortal.settings.updatePassword');
             }
         }
     });
@@ -311,8 +368,8 @@ function bindEvents(employee) {
 
 initEmployeePage({
     activePage: 'settings',
-    title: 'Settings',
-    breadcrumbs: [{ label: 'Settings' }],
+    titleKey: 'nav.mySettings',
+    breadcrumbs: [{ labelKey: 'nav.settings' }],
     renderContent: (ctx) => {
         pageContext = ctx;
         renderPage();

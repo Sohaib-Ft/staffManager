@@ -1,4 +1,4 @@
-// Synchronous pre-paint Tailwind & theme bootstrap to prevent dark-mode flicker.
+// Synchronous pre-paint Tailwind, theme & language/RTL bootstrap to prevent flicker.
 (function () {
     try {
         var raw = localStorage.getItem('ems_settings');
@@ -12,8 +12,13 @@
             theme = 'dark';
         }
         document.documentElement.classList.toggle('dark', theme === 'dark');
+
+        var storedLang = localStorage.getItem('ems_language');
+        var lang = (storedLang === 'en' || storedLang === 'fr' || storedLang === 'ar') ? storedLang : 'en';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     } catch (_e) {
-        // Ignore corrupted settings during early boot; storage layer recovers safely.
+        // Ignore corrupted storage during early boot; storage layer recovers safely.
     }
 
     if (window.tailwind) {
@@ -22,7 +27,7 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                        sans: ['Inter', 'Cairo', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
                     },
                     colors: {
                         brand: {

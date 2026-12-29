@@ -2,33 +2,19 @@ import { renderBarChart, renderDonutChart, renderHorizontalBars } from '../../co
 import { renderEmptyState } from '../../components/data-table.js';
 import { initEmployeePage } from '../../components/layout.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
+import { getLocalizedMonths, t } from '../../i18n/index.js';
 import { getEmployeeAttendance } from '../../services/attendance.service.js';
 import { getEmployeeLeaves } from '../../services/leave.service.js';
 import {
-    EMPLOYEE_REPORT_TYPES,
     exportReportToCsv,
     generateEmployeeReportData,
+    getEmployeeReportTypes,
 } from '../../services/report.service.js';
-import { formatDate } from '../../utils/formatters.js';
+import { formatDate, formatNumber } from '../../utils/formatters.js';
 import { escapeHtml, getTodayISO, normalizeSearchText } from '../../utils/helpers.js';
 import { icon } from '../../utils/icons.js';
 
 let pageContext = null;
-
-const MONTHS = [
-    { value: '01', label: 'January' },
-    { value: '02', label: 'February' },
-    { value: '03', label: 'March' },
-    { value: '04', label: 'April' },
-    { value: '05', label: 'May' },
-    { value: '06', label: 'June' },
-    { value: '07', label: 'July' },
-    { value: '08', label: 'August' },
-    { value: '09', label: 'September' },
-    { value: '10', label: 'October' },
-    { value: '11', label: 'November' },
-    { value: '12', label: 'December' },
-];
 
 const state = {
     search: new URLSearchParams(window.location.search).get('q')?.trim() || '',
@@ -52,7 +38,7 @@ function getAvailableYears(employeeId) {
 
 function getMatchingReportTypes(query) {
     const q = normalizeSearchText(query);
-    return EMPLOYEE_REPORT_TYPES.filter((type) => normalizeSearchText(type.label).includes(q));
+    return getEmployeeReportTypes().filter((type) => normalizeSearchText(type.label).includes(q));
 }
 
 function renderPage() {
@@ -62,21 +48,22 @@ function renderPage() {
     const employee = pageContext.getEmployee() || pageContext.employee;
     if (!employee) return;
 
+    const allTypes = getEmployeeReportTypes();
     const matchingTypes = getMatchingReportTypes(state.search);
     if (state.search && !matchingTypes.length) {
         content.innerHTML = `
             <div class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 ${renderEmptyState({
                     iconName: 'search',
-                    title: `No matching reports for "${state.search}"`,
-                    description: 'Try searching for Attendance Report, Leave Report, or Monthly Activity Report.',
+                    title: t('employeePortal.reports.searchEmptyTitle', { query: state.search }),
+                    description: t('employeePortal.reports.searchEmptyDesc'),
                 })}
             </div>
         `;
         return;
     }
 
-    if (state.search && !matchingTypes.some((t) => t.id === state.reportType)) {
+    if (state.search && !matchingTypes.some((type) => type.id === state.reportType)) {
         state.reportType = matchingTypes[0].id;
     }
 
@@ -86,17 +73,18 @@ function renderPage() {
         month: state.month,
         year: state.year,
     });
-    const activeMeta = EMPLOYEE_REPORT_TYPES.find((t) => t.id === state.reportType) || EMPLOYEE_REPORT_TYPES[0];
+    const activeMeta = allTypes.find((type) => type.id === state.reportType) || allTypes[0];
     const years = getAvailableYears(employee.id);
+    const months = getLocalizedMonths();
     const fullName = `${employee.firstName || ''} ${employee.lastName || ''}`.trim();
-    const companyName = pageContext.settings?.companyName || 'StaffManager';
+    const companyName = pageContext.settings?.companyName || t('app.name');
 
     content.innerHTML = `
         <div class="space-y-6">
             <div class="hidden print-only border-b border-slate-300 pb-4">
                 <p class="text-xs uppercase tracking-wider text-slate-500">${escapeHtml(companyName)} · ${escapeHtml(fullName)} (${escapeHtml(employee.id)})</p>
                 <h1 class="mt-1 text-xl font-bold text-slate-900">${escapeHtml(report.title)}</h1>
-                <p class="mt-1 text-xs text-slate-500">Generated on ${formatDate(getTodayISO())}</p>
+                <p class="mt-1 text-xs text-slate-500">${escapeHtml(t('reports.generatedOn', { date: formatDate(getTodayISO()) }))}</p>
             </div>
 
             <div class="no-print flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -104,16 +92,16 @@ function renderPage() {
                     <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                         ${icon('bar-chart-3', 'h-5 w-5')}
                     </span>
-                    <span>My Reports</span>
+                    <span>${escapeHtml(t('employeePortal.reports.heading'))}</span>
                 </p>
                 <div class="flex flex-wrap items-center gap-2.5">
                     <button type="button" id="emp-report-print-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                         ${icon('printer', 'h-4 w-4 text-slate-500')}
-                        <span>Print Report</span>
+                        <span>${escapeHtml(t('common.printReport'))}</span>
                     </button>
                     <button type="button" id="emp-report-csv-btn" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
                         ${icon('download', 'h-4 w-4')}
-                        <span>Export CSV</span>
+                        <span>${escapeHtml(t('common.exportCsv'))}</span>
                     </button>
                 </div>
             </div>
@@ -136,30 +124,30 @@ function renderPage() {
             <section class="no-print rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Start date</label>
+                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.reports.startDate'))}</label>
                         <input id="emp-rep-start" type="date" value="${escapeHtml(state.startDate)}" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">End date</label>
+                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.reports.endDate'))}</label>
                         <input id="emp-rep-end" type="date" value="${escapeHtml(state.endDate)}" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Month</label>
+                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.reports.month'))}</label>
                         <select id="emp-rep-month" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            <option value="">All Months</option>
-                            ${MONTHS.map((m) => `<option value="${m.value}" ${state.month === m.value ? 'selected' : ''}>${m.label}</option>`).join('')}
+                            <option value="">${escapeHtml(t('employeePortal.reports.allMonths'))}</option>
+                            ${months.map((m) => `<option value="${m.value}" ${state.month === m.value ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Year</label>
+                        <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.reports.year'))}</label>
                         <select id="emp-rep-year" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            <option value="">All Years</option>
+                            <option value="">${escapeHtml(t('employeePortal.reports.allYears'))}</option>
                             ${years.map((y) => `<option value="${y}" ${state.year === y ? 'selected' : ''}>${y}</option>`).join('')}
                         </select>
                     </div>
                     <div class="flex items-end">
                         <button type="button" id="emp-rep-reset" class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                            Reset Filters
+                            ${escapeHtml(t('common.resetFilters'))}
                         </button>
                     </div>
                 </div>
@@ -170,7 +158,7 @@ function renderPage() {
                 ${report.kpis.map((kpi) => `
                     <div class="print-card rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                         <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(kpi.label)}</p>
-                        <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${escapeHtml(kpi.value)}</p>
+                        <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${escapeHtml(typeof kpi.value === 'number' ? formatNumber(kpi.value) : kpi.value)}</p>
                     </div>
                 `).join('')}
             </section>
@@ -194,28 +182,28 @@ function renderPage() {
                         <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(report.title)}</h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(activeMeta.description)}</p>
                     </div>
-                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300">${report.rows.length} row${report.rows.length === 1 ? '' : 's'}</span>
+                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300">${escapeHtml(t(report.rows.length === 1 ? 'common.rowCount' : 'common.rowCountPlural', { count: report.rows.length }))}</span>
                 </div>
                 <div class="overflow-x-auto">
                     ${report.rows.length ? `
                         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
                             <thead class="bg-slate-50/80 dark:bg-slate-800/50">
                                 <tr>
-                                    ${report.headers.map((h) => `<th class="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">${escapeHtml(h)}</th>`).join('')}
+                                    ${report.headers.map((h) => `<th class="whitespace-nowrap px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">${escapeHtml(h)}</th>`).join('')}
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-xs dark:divide-slate-800">
                                 ${report.rows.map((row) => `
                                     <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                                        ${row.map((cell) => `<td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700 dark:text-slate-300">${escapeHtml(cell)}</td>`).join('')}
+                                        ${row.map((cell) => `<td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700 dark:text-slate-300">${escapeHtml(typeof cell === 'number' ? formatNumber(cell) : cell)}</td>`).join('')}
                                     </tr>
                                 `).join('')}
                             </tbody>
                         </table>
                     ` : renderEmptyState({
                         iconName: 'bar-chart-3',
-                        title: 'No personal records for this period',
-                        description: 'Adjust your date, month, or year filters.',
+                        title: t('employeePortal.reports.emptyTitle'),
+                        description: t('employeePortal.reports.emptyDesc'),
                     })}
                 </div>
             </section>
@@ -223,17 +211,17 @@ function renderPage() {
     `;
 
     renderDonutChart(document.getElementById('emp-rep-chart-a'), report.chartA.data, {
-        centerLabel: 'Total',
-        emptyMessage: 'No personal data available for current filters.',
+        centerLabel: t('common.total'),
+        emptyMessage: t('employeePortal.reports.emptyPersonalChart'),
     });
 
     if (state.reportType === 'leaves') {
         renderHorizontalBars(document.getElementById('emp-rep-chart-b'), report.chartB.data, {
-            emptyMessage: 'No leave data available for current filters.',
+            emptyMessage: t('employeePortal.reports.emptyLeaveChart'),
         });
     } else {
         renderBarChart(document.getElementById('emp-rep-chart-b'), report.chartB.data, {
-            emptyMessage: 'No monthly hours available for current filters.',
+            emptyMessage: t('employeePortal.reports.emptyHoursChart'),
             valueSuffix: report.chartB.unit || '',
         });
     }
@@ -275,11 +263,11 @@ function bindEvents(report) {
 
     document.getElementById('emp-report-csv-btn')?.addEventListener('click', () => {
         if (!report.rows.length) {
-            toastError('No report rows to export.');
+            toastError(t('reports.noExportToast'));
             return;
         }
         exportReportToCsv(`my-${state.reportType}`, report);
-        toastSuccess(`Exported ${report.title} to CSV.`);
+        toastSuccess(t('reports.exportedToast', { title: report.title }));
     });
 
     document.getElementById('emp-report-print-btn')?.addEventListener('click', () => {
@@ -289,8 +277,8 @@ function bindEvents(report) {
 
 initEmployeePage({
     activePage: 'reports',
-    title: 'My Reports',
-    breadcrumbs: [{ label: 'Reports' }],
+    titleKey: 'nav.myReports',
+    breadcrumbs: [{ labelKey: 'nav.reports' }],
     onSearch: (val) => {
         state.search = val;
         renderPage();

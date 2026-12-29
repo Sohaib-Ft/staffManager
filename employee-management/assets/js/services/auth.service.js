@@ -1,4 +1,5 @@
 import { AUTH_LOGIN_URL } from '../config/config.js';
+import { t } from '../i18n/index.js';
 import { apiRequest } from './api.js';
 
 export const CHANGE_PASSWORD_PAGE = '/pages/change-password.html';
@@ -17,14 +18,14 @@ function getAppRole(role) {
         return 'employee';
     }
 
-    throw new Error('Your account does not have a supported application role.');
+    throw new Error(t('errors.noSupportedRole'));
 }
 
 export async function getCurrentUser() {
     const response = await apiRequest('/me');
 
     if (!response || !response.user || typeof response.user !== 'object') {
-        throw new Error('The authentication service returned an invalid user profile.');
+        throw new Error(t('errors.invalidUserProfile'));
     }
 
     return response.user;
@@ -45,7 +46,7 @@ export async function createEmployeeAuthAccount({ firstName, lastName, email }) 
     });
 
     if (!response || !response.data || !response.data.authUserId) {
-        throw new Error('The authentication service returned an invalid account payload.');
+        throw new Error(t('errors.invalidAccountPayload'));
     }
 
     return response.data;
@@ -62,7 +63,7 @@ export async function changePassword({ currentPassword, password, passwordConfir
     });
 
     if (!response || !response.user || typeof response.user !== 'object') {
-        throw new Error('The authentication service returned an invalid user profile.');
+        throw new Error(t('errors.invalidUserProfile'));
     }
 
     return response.user;
@@ -77,7 +78,7 @@ export function createLoginRedirectUrl(returnTo = window.location.href) {
     const returnUrl = new URL(returnTo, window.location.origin);
 
     if (returnUrl.origin !== window.location.origin) {
-        throw new Error('The post-login return URL must belong to this application.');
+        throw new Error(t('errors.returnUrlOrigin'));
     }
 
     loginUrl.searchParams.set('return', returnUrl.href);

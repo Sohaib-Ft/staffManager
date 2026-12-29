@@ -1,3 +1,4 @@
+import { t, translateGender, translateStatus } from '../i18n/index.js';
 import { createEmployeeAuthAccount } from '../services/auth.service.js';
 import { getAllDepartments } from '../services/department.service.js';
 import {
@@ -25,9 +26,9 @@ function errorTag(name) {
 async function copyToClipboard(text, label) {
     try {
         await navigator.clipboard.writeText(text);
-        toastSuccess(`${label} copied to clipboard.`);
+        toastSuccess(t('toast.copied', { label }));
     } catch {
-        toastError('Clipboard access failed. Please copy the value manually.');
+        toastError(t('toast.copyFailed'));
     }
 }
 
@@ -46,39 +47,39 @@ export function openCredentialsModal({ employee, email, authUserId, temporaryPas
                     ${icon('check-circle-2', 'h-4 w-4')}
                 </span>
                 <div class="text-xs leading-5">
-                    <p class="font-bold tracking-wide uppercase">Employee Account Created Successfully</p>
-                    <p class="mt-0.5 text-emerald-800 dark:text-emerald-300">Share these credentials securely with the employee for their first login.</p>
+                    <p class="font-bold tracking-wide uppercase">${escapeHtml(t('employees.modal.accountCreatedHeading'))}</p>
+                    <p class="mt-0.5 text-emerald-800 dark:text-emerald-300">${escapeHtml(t('employees.modal.accountCreatedNote'))}</p>
                 </div>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-slate-800 dark:bg-slate-800/40">
                 <dl class="space-y-3">
                     <div class="flex items-center justify-between gap-3">
-                        <dt class="text-slate-500 dark:text-slate-400">Employee</dt>
-                        <dd class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(fullName)} <span class="font-mono text-[11px] text-slate-400">(${escapeHtml(employee.id)} · Auth #${escapeHtml(authUserId)})</span></dd>
+                        <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.employeeLabel'))}</dt>
+                        <dd class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(fullName)} <span class="font-mono text-[11px] text-slate-400">(${escapeHtml(employee.id)} · ${escapeHtml(t('employees.modal.authTag', { id: authUserId }))})</span></dd>
                     </div>
                     <div class="flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-700/60">
-                        <dt class="text-slate-500 dark:text-slate-400">Email</dt>
+                        <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.emailLabel'))}</dt>
                         <dd class="flex items-center gap-2">
                             <code id="cred-email" class="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100"></code>
                             <button type="button" id="copy-email-btn" class="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                                Copy Email
+                                ${escapeHtml(t('common.copyEmail'))}
                             </button>
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-700/60">
-                        <dt class="text-slate-500 dark:text-slate-400">Temporary password</dt>
+                        <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.tempPasswordLabel'))}</dt>
                         <dd class="flex items-center gap-2">
                             <code id="cred-password" class="select-all rounded bg-white px-2 py-1 font-mono text-xs font-bold tracking-wider text-slate-900 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-100 dark:ring-slate-700"></code>
                             <button type="button" id="copy-password-btn" class="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                                Copy Password
+                                ${escapeHtml(t('common.copyPassword'))}
                             </button>
                         </dd>
                     </div>
                     <div class="flex items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-700/60">
-                        <dt class="text-slate-500 dark:text-slate-400">Status</dt>
+                        <dt class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.statusLabel'))}</dt>
                         <dd class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/60">
-                            Awaiting first login (password change required)
+                            ${escapeHtml(t('employees.modal.awaitingFirstLogin'))}
                         </dd>
                     </div>
                 </dl>
@@ -88,16 +89,16 @@ export function openCredentialsModal({ employee, email, authUserId, temporaryPas
 
     const footerHtml = `
         <button type="button" id="copy-all-creds-btn" class="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-            Copy All Credentials
+            ${escapeHtml(t('common.copyAllCredentials'))}
         </button>
         <button type="button" id="close-creds-btn" class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">
-            Done & Close
+            ${escapeHtml(t('common.doneAndClose'))}
         </button>
     `;
 
     openModal({
-        title: 'Temporary Login Credentials',
-        subtitle: 'Communicate these credentials directly to the employee.',
+        title: t('employees.modal.credentialsTitle'),
+        subtitle: t('employees.modal.credentialsSubtitle'),
         size: 'md',
         bodyHtml,
         footerHtml,
@@ -115,21 +116,21 @@ export function openCredentialsModal({ employee, email, authUserId, temporaryPas
             };
 
             root.querySelector('#copy-email-btn')?.addEventListener('click', () => {
-                copyToClipboard(email, 'Email');
+                copyToClipboard(email, t('employees.modal.emailLabel'));
             });
 
             root.querySelector('#copy-password-btn')?.addEventListener('click', () => {
-                copyToClipboard(secretPassword, 'Temporary password');
+                copyToClipboard(secretPassword, t('employees.modal.tempPasswordLabel'));
             });
 
             root.querySelector('#copy-all-creds-btn')?.addEventListener('click', () => {
                 const summary = [
-                    `Employee: ${fullName} (${employee.id})`,
-                    `Email: ${email}`,
-                    `Temporary password: ${secretPassword}`,
-                    'Note: You will be required to change this password on your first login.',
+                    t('employees.modal.credSummaryLine1', { name: fullName, id: employee.id }),
+                    t('employees.modal.credSummaryLine2', { email }),
+                    t('employees.modal.credSummaryLine3', { password: secretPassword }),
+                    t('employees.modal.credSummaryLine4'),
                 ].join('\n');
-                copyToClipboard(summary, 'All credentials');
+                copyToClipboard(summary, t('employees.modal.allCredentialsLabel'));
             });
 
             root.querySelector('#close-creds-btn')?.addEventListener('click', finalizeClose);
@@ -142,8 +143,7 @@ export function openCredentialsModal({ employee, email, authUserId, temporaryPas
 
 /**
  * Shown only when Laravel created the auth account (`authUserId`) but saving the HR
- * record to browser Local Storage failed. Allows retrying Local Storage without
- * calling the Laravel account-creation endpoint a second time.
+ * record to browser Local Storage failed.
  */
 function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSaved }) {
     let secretPassword = String(account.temporaryPassword || '');
@@ -153,19 +153,19 @@ function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSav
             <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs leading-5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                 ${icon('alert-triangle', 'mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400')}
                 <div>
-                    <p class="font-semibold">Partial Failure: Local Storage Save Failed</p>
-                    <p class="mt-1">The Laravel authentication account (<strong>#${escapeHtml(account.authUserId)}</strong> for <strong>${escapeHtml(account.email)}</strong>) was created, but saving the employee HR record locally failed: <span class="font-medium">${escapeHtml(errorMessage)}</span></p>
-                    <p class="mt-1">Retry saving the HR record below without creating a duplicate authentication account.</p>
+                    <p class="font-semibold">${escapeHtml(t('employees.modal.partialFailureHeading'))}</p>
+                    <p class="mt-1">${escapeHtml(t('employees.modal.partialFailureBody', { id: account.authUserId, email: account.email, error: errorMessage }))}</p>
+                    <p class="mt-1">${escapeHtml(t('employees.modal.partialFailureHint'))}</p>
                 </div>
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-slate-500 dark:text-slate-400">One-time temporary password:</span>
+                    <span class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employees.modal.oneTimePassword'))}</span>
                     <div class="flex items-center gap-2">
                         <code id="recovery-password" class="select-all rounded bg-white px-2 py-1 font-mono font-bold text-slate-900 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-100 dark:ring-slate-700"></code>
                         <button type="button" id="recovery-copy-btn" class="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            Copy
+                            ${escapeHtml(t('common.copy'))}
                         </button>
                     </div>
                 </div>
@@ -175,16 +175,16 @@ function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSav
 
     const footerHtml = `
         <button type="button" id="recovery-dismiss-btn" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-            Close Without Saving HR Record
+            ${escapeHtml(t('employees.modal.closeWithoutSaving'))}
         </button>
         <button type="button" id="recovery-retry-btn" class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">
-            Retry Saving HR Record & Link Account
+            ${escapeHtml(t('employees.modal.retrySaveAndLink'))}
         </button>
     `;
 
     openModal({
-        title: 'Complete Employee Linking',
-        subtitle: `Auth account #${account.authUserId} is ready to link.`,
+        title: t('employees.modal.recoveryTitle'),
+        subtitle: t('employees.modal.recoverySubtitle', { id: account.authUserId }),
         size: 'md',
         bodyHtml,
         footerHtml,
@@ -199,7 +199,7 @@ function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSav
             };
 
             root.querySelector('#recovery-copy-btn')?.addEventListener('click', () => {
-                copyToClipboard(secretPassword, 'Temporary password');
+                copyToClipboard(secretPassword, t('employees.modal.tempPasswordLabel'));
             });
 
             root.querySelector('#recovery-dismiss-btn')?.addEventListener('click', () => {
@@ -230,7 +230,7 @@ function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSav
                         temporaryPassword: pwd,
                     });
                 } catch (err) {
-                    toastError(err.message || 'Retry failed. Please free browser storage space and try again.');
+                    toastError(err.message || t('employees.modal.retryFailed'));
                 }
             });
         },
@@ -272,53 +272,53 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
             ${!isEdit ? `
                 <div class="flex items-start gap-3 rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-xs leading-5 text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-200">
                     ${icon('shield', 'mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400')}
-                    <p>An Employee login account (<strong>user</strong> role) will be created automatically in Laravel for this email, with a secure one-time temporary password.</p>
+                    <p>${escapeHtml(t('employees.modal.autoAccountNotice'))}</p>
                 </div>
             ` : ''}
 
             <div>
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Personal Information</h3>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">${escapeHtml(t('employees.modal.personalInfo'))}</h3>
                 <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">First name <span class="text-rose-500">*</span></label>
-                        <input name="firstName" type="text" required value="${escapeHtml(data.firstName)}" placeholder="e.g. Nadia" class="${inputClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.firstName'))} <span class="text-rose-500">*</span></label>
+                        <input name="firstName" type="text" required value="${escapeHtml(data.firstName)}" placeholder="${escapeHtml(t('employees.modal.firstNamePlaceholder'))}" class="${inputClass()}">
                         ${errorTag('firstName')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Last name <span class="text-rose-500">*</span></label>
-                        <input name="lastName" type="text" required value="${escapeHtml(data.lastName)}" placeholder="e.g. Benali" class="${inputClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.lastName'))} <span class="text-rose-500">*</span></label>
+                        <input name="lastName" type="text" required value="${escapeHtml(data.lastName)}" placeholder="${escapeHtml(t('employees.modal.lastNamePlaceholder'))}" class="${inputClass()}">
                         ${errorTag('lastName')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Email address <span class="text-rose-500">*</span></label>
-                        <input name="email" type="email" required value="${escapeHtml(data.email)}" placeholder="name@company.com" class="${inputClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.emailAddress'))} <span class="text-rose-500">*</span></label>
+                        <input name="email" type="email" required value="${escapeHtml(data.email)}" placeholder="${escapeHtml(t('auth.emailPlaceholder'))}" class="${inputClass()}">
                         ${errorTag('email')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Phone number <span class="text-rose-500">*</span></label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.phoneNumber'))} <span class="text-rose-500">*</span></label>
                         <input name="phone" type="tel" required value="${escapeHtml(data.phone)}" placeholder="+1 (415) 555-0100" class="${inputClass()}">
                         ${errorTag('phone')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Gender</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.gender'))}</label>
                         <select name="gender" class="${inputClass()}">
-                            ${GENDERS.map((g) => `<option value="${escapeHtml(g)}" ${data.gender === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('')}
+                            ${GENDERS.map((g) => `<option value="${escapeHtml(g)}" ${data.gender === g ? 'selected' : ''}>${escapeHtml(translateGender(g))}</option>`).join('')}
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Date of birth</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.dateOfBirth'))}</label>
                         <input name="dateOfBirth" type="date" value="${escapeHtml(data.dateOfBirth)}" class="${inputClass()}">
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Address</label>
-                        <input name="address" type="text" value="${escapeHtml(data.address)}" placeholder="Street, city, state" class="${inputClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.address'))}</label>
+                        <input name="address" type="text" value="${escapeHtml(data.address)}" placeholder="${escapeHtml(t('employees.modal.addressPlaceholder'))}" class="${inputClass()}">
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Profile photo (optional URL or upload)</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.profilePhotoLabel'))}</label>
                         <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
                             <input name="photo" id="emp-photo-url" type="url" value="${escapeHtml(data.photo)}" placeholder="https://..." class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                             <label class="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                                Upload image
+                                ${escapeHtml(t('employees.modal.uploadImage'))}
                                 <input id="emp-photo-file" type="file" accept="image/*" class="hidden">
                             </label>
                         </div>
@@ -327,42 +327,42 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
             </div>
 
             <div class="border-t border-slate-200 pt-5 dark:border-slate-800">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Employment Details</h3>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">${escapeHtml(t('employees.modal.employmentDetails'))}</h3>
                 <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Job title <span class="text-rose-500">*</span></label>
-                        <input name="jobTitle" type="text" required value="${escapeHtml(data.jobTitle)}" placeholder="e.g. Senior Backend Engineer" class="${inputClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.jobTitle'))} <span class="text-rose-500">*</span></label>
+                        <input name="jobTitle" type="text" required value="${escapeHtml(data.jobTitle)}" placeholder="${escapeHtml(t('employees.modal.jobTitlePlaceholder'))}" class="${inputClass()}">
                         ${errorTag('jobTitle')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Department <span class="text-rose-500">*</span></label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.department'))} <span class="text-rose-500">*</span></label>
                         <select name="departmentId" required class="${inputClass()}">
-                            <option value="">Select department</option>
+                            <option value="">${escapeHtml(t('employees.modal.selectDepartment'))}</option>
                             ${departments.map((d) => `<option value="${escapeHtml(d.id)}" ${data.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
                         </select>
                         ${errorTag('departmentId')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Employment type <span class="text-rose-500">*</span></label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.employmentType'))} <span class="text-rose-500">*</span></label>
                         <select name="employmentType" required class="${inputClass()}">
-                            ${EMPLOYMENT_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${data.employmentType === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+                            ${EMPLOYMENT_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${data.employmentType === typeOpt ? 'selected' : ''}>${escapeHtml(translateStatus(typeOpt))}</option>`).join('')}
                         </select>
                         ${errorTag('employmentType')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Employment status <span class="text-rose-500">*</span></label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.employmentStatus'))} <span class="text-rose-500">*</span></label>
                         <select name="status" required class="${inputClass()}">
-                            ${EMPLOYMENT_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${data.status === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+                            ${EMPLOYMENT_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${data.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
                         </select>
                         ${errorTag('status')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Hire date <span class="text-rose-500">*</span></label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.hireDate'))} <span class="text-rose-500">*</span></label>
                         <input name="hireDate" type="date" required value="${escapeHtml(data.hireDate)}" class="${inputClass()}">
                         ${errorTag('hireDate')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Annual salary (USD) <span class="text-rose-500">*</span></label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.annualSalary'))} <span class="text-rose-500">*</span></label>
                         <input name="salary" type="number" min="0" step="100" required value="${escapeHtml(data.salary)}" placeholder="95000" class="${inputClass()}">
                         ${errorTag('salary')}
                     </div>
@@ -370,20 +370,20 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
             </div>
 
             <div class="border-t border-slate-200 pt-5 dark:border-slate-800">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Emergency Contact (Optional)</h3>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">${escapeHtml(t('employees.modal.emergencySection'))}</h3>
                 <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Contact name</label>
-                        <input name="emergencyName" type="text" value="${escapeHtml(data.emergencyContact?.name || '')}" placeholder="Full name" class="${inputClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.contactName'))}</label>
+                        <input name="emergencyName" type="text" value="${escapeHtml(data.emergencyContact?.name || '')}" placeholder="${escapeHtml(t('employees.modal.contactNamePlaceholder'))}" class="${inputClass()}">
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Contact phone</label>
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.contactPhone'))}</label>
                         <input name="emergencyPhone" type="tel" value="${escapeHtml(data.emergencyContact?.phone || '')}" placeholder="+1 (415) 555-0199" class="${inputClass()}">
                         ${errorTag('emergencyPhone')}
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Relationship</label>
-                        <input name="emergencyRelationship" type="text" value="${escapeHtml(data.emergencyContact?.relationship || '')}" placeholder="e.g. Spouse" class="${inputClass()}">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.relationship'))}</label>
+                        <input name="emergencyRelationship" type="text" value="${escapeHtml(data.emergencyContact?.relationship || '')}" placeholder="${escapeHtml(t('employees.modal.relationshipPlaceholder'))}" class="${inputClass()}">
                     </div>
                 </div>
             </div>
@@ -392,16 +392,16 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
 
     const footerHtml = `
         <button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-            Cancel
+            ${escapeHtml(t('common.cancel'))}
         </button>
         <button type="submit" id="employee-submit-btn" form="employee-form" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-60">
-            ${isEdit ? 'Save changes' : 'Create employee'}
+            ${escapeHtml(isEdit ? t('common.saveChanges') : t('employees.modal.createEmployee'))}
         </button>
     `;
 
     openModal({
-        title: isEdit ? `Edit Employee · ${employee.id}` : 'Add New Employee',
-        subtitle: isEdit ? 'Update personal, role, and compensation details.' : 'Creates an HR record and linked authentication account.',
+        title: isEdit ? t('employees.modal.editTitle', { id: employee.id }) : t('employees.modal.addTitle'),
+        subtitle: isEdit ? t('employees.modal.editSubtitle') : t('employees.modal.addSubtitle'),
         size: 'lg',
         bodyHtml,
         footerHtml,
@@ -416,7 +416,7 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 if (file.size > 400 * 1024) {
-                    toastError('Image must be smaller than 400 KB for Local Storage persistence.');
+                    toastError(t('validation.imageTooLarge'));
                     return;
                 }
                 const reader = new FileReader();
@@ -460,11 +460,11 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                     try {
                         const saved = updateEmployee(employee.id, payload);
                         closeModal();
-                        toastSuccess(`Updated ${saved.firstName} ${saved.lastName}.`);
+                        toastSuccess(t('employees.modal.updatedToast', { firstName: saved.firstName, lastName: saved.lastName }));
                         if (typeof onSaved === 'function') onSaved(saved);
                     } catch (err) {
                         if (err.errors) applyFormErrors(form, err.errors);
-                        toastError(err.message || 'Unable to update employee.');
+                        toastError(err.message || t('employees.modal.unableUpdate'));
                     }
                     return;
                 }
@@ -473,14 +473,14 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                 const validation = validateEmployeePayload(payload);
                 if (!validation.valid) {
                     applyFormErrors(form, validation.errors);
-                    toastError('Please fix the highlighted employee fields.');
+                    toastError(t('validation.fixEmployeeFields'));
                     return;
                 }
 
                 isSubmitting = true;
                 if (submitBtn) {
                     submitBtn.disabled = true;
-                    submitBtn.textContent = 'Creating account...';
+                    submitBtn.textContent = t('employees.modal.creatingAccount');
                 }
 
                 // Step 2: Create Laravel authentication account first
@@ -495,11 +495,11 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                     if (err.data?.errors) {
                         applyFormErrors(form, mapApiValidationErrors(err.data.errors));
                     }
-                    toastError(err.message || 'Failed to create authentication account in Laravel.');
+                    toastError(err.message || t('employees.modal.failedCreateAuth'));
                     isSubmitting = false;
                     if (submitBtn) {
                         submitBtn.disabled = false;
-                        submitBtn.textContent = 'Create employee';
+                        submitBtn.textContent = t('employees.modal.createEmployee');
                     }
                     return;
                 }
@@ -523,7 +523,6 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                         temporaryPassword: tempPassword,
                     });
                 } catch (err) {
-                    // Laravel account exists, LocalStorage failed -> offer safe recovery without recreating auth account
                     isSubmitting = false;
                     closeModal();
                     openPartialFailureRecoveryModal({

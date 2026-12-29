@@ -1,7 +1,9 @@
+import { onLanguageChange, setLanguage, t } from '../i18n/index.js';
 import { logoutAndRedirect, requireRole } from '../middleware/auth-guard.js';
 import { syncAllApprovedLeavesToAttendance } from '../services/attendance.service.js';
 import { getEmployeeByAuthUserId } from '../services/employee.service.js';
 import { applySidebarPreference, applyTheme, getSettings, toggleSidebarCollapsed, toggleTheme } from '../services/settings.service.js';
+import { escapeHtml } from '../utils/helpers.js';
 import { ensureDemoDataSeeded } from '../utils/seed.js';
 import { hideSkeleton, showSkeleton, showSkeletonError, waitForSkeleton } from '../utils/skeleton.js';
 import { renderNavbar } from './navbar.js';
@@ -9,10 +11,34 @@ import { toastError } from './notification.js';
 import { mountGlobalSearch } from './search.js';
 import { renderSidebar } from './sidebar.js';
 
+function resolveTitle(title, titleKey) {
+    if (titleKey) return t(titleKey);
+    return typeof title === 'function' ? title() : title;
+}
+
+function resolveBreadcrumbs(breadcrumbs = []) {
+    return breadcrumbs.map((b) => ({
+        ...b,
+        label: b.labelKey ? t(b.labelKey) : (typeof b.label === 'function' ? b.label() : b.label),
+    }));
+}
+
+function updateDocumentTitle(title, settings) {
+    const appName = settings?.appName || t('app.name');
+    document.title = `${title} | ${appName}`;
+}
+
+function getCurrentSearchValue() {
+    const input = document.getElementById('global-search-input');
+    if (input) return input.value;
+    return new URLSearchParams(window.location.search).get('q')?.trim() || '';
+}
+
 // Initializes a protected administration page, showing its shell immediately with skeletons.
 export async function initAdminPage({
     activePage,
     title,
+    titleKey = '',
     breadcrumbs = [],
     onSearch = null,
     renderContent,
@@ -26,7 +52,11 @@ export async function initAdminPage({
     showSkeleton(content, skeleton || 'generic');
 
     const mountShell = (currentSettings = getSettings(), currentUser = null) => {
-        const searchValue = new URLSearchParams(window.location.search).get('q')?.trim() || '';
+        const searchValue = getCurrentSearchValue();
+        const resolvedTitle = resolveTitle(title, titleKey);
+        const resolvedCrumbs = resolveBreadcrumbs(breadcrumbs);
+        updateDocumentTitle(resolvedTitle, currentSettings);
+
         const shell = document.getElementById('app-shell');
         const sidebarHost = document.getElementById('sidebar-host');
         const navbarHost = document.getElementById('navbar-host');
@@ -36,8 +66,8 @@ export async function initAdminPage({
         }
         if (navbarHost) {
             navbarHost.innerHTML = renderNavbar({
-                title,
-                breadcrumbs,
+                title: resolvedTitle,
+                breadcrumbs: resolvedCrumbs,
                 portal: 'admin',
                 searchView: activePage,
                 searchValue,
@@ -57,6 +87,17 @@ export async function initAdminPage({
 
     mountShell(settings, null);
 
+    let activeContext = null;
+
+    onLanguageChange(() => {
+        if (!activeContext) return;
+        activeContext.settings = getSettings();
+        mountShell(activeContext.settings, activeContext.user);
+        if (typeof renderContent === 'function') {
+            renderContent(activeContext);
+        }
+    });
+
     const startView = async ({ resetSkeleton = true } = {}) => {
         if (resetSkeleton) showSkeleton(content, skeleton || 'generic');
 
@@ -69,7 +110,7 @@ export async function initAdminPage({
             ensureDemoDataSeeded();
             mountShell(getSettings(), user);
 
-            const context = {
+            activeContext = {
                 user,
                 settings: getSettings(),
                 refreshShell: () => mountShell(getSettings(), user),
@@ -77,15 +118,15 @@ export async function initAdminPage({
 
             await waitForSkeleton(content);
             if (typeof renderContent === 'function') {
-                await renderContent(context);
+                await renderContent(activeContext);
             }
             hideSkeleton(content);
 
-            return context;
+            return activeContext;
         } catch (error) {
             console.error('Unable to load administrator page.', error);
             showSkeletonError(content, {
-                message: error.message || 'Could not reach the Laravel authentication service.',
+                message: error.message || t('errors.authReachFailed'),
                 onRetry: () => startView(),
             });
             return null;
@@ -102,6 +143,7 @@ export async function initAdminPage({
 export async function initEmployeePage({
     activePage,
     title,
+    titleKey = '',
     breadcrumbs = [],
     onSearch = null,
     renderContent,
@@ -115,7 +157,11 @@ export async function initEmployeePage({
     showSkeleton(content, skeleton || 'generic');
 
     const mountShell = (currentSettings = getSettings(), currentUser = null, currentEmployee = null) => {
-        const searchValue = new URLSearchParams(window.location.search).get('q')?.trim() || '';
+        const searchValue = getCurrentSearchValue();
+        const resolvedTitle = resolveTitle(title, titleKey);
+        const resolvedCrumbs = resolveBreadcrumbs(breadcrumbs);
+        updateDocumentTitle(resolvedTitle, currentSettings);
+
         const shell = document.getElementById('app-shell');
         const sidebarHost = document.getElementById('sidebar-host');
         const navbarHost = document.getElementById('navbar-host');
@@ -131,8 +177,8 @@ export async function initEmployeePage({
         }
         if (navbarHost) {
             navbarHost.innerHTML = renderNavbar({
-                title,
-                breadcrumbs,
+                title: resolvedTitle,
+                breadcrumbs: resolvedCrumbs,
                 portal: 'employee',
                 searchView: `employee-${activePage}`,
                 searchValue,
@@ -153,6 +199,25 @@ export async function initEmployeePage({
 
     mountShell(settings, null, null);
 
+    let activeUser = null;
+    let activeEmployee = null;
+    let activeContext = null;
+
+    onLanguageChange(() => {
+        if (!activeUser) return;
+        const freshEmployee = getEmployeeByAuthUserId(activeUser.id);
+        mountShell(getSettings(), activeUser, freshEmployee);
+        if (!freshEmployee) {
+            renderUnlinkedAccountState(content, activeUser);
+            return;
+        }
+        if (activeContext && typeof renderContent === 'function') {
+            activeContext.employee = freshEmployee;
+            activeContext.settings = getSettings();
+            renderContent(activeContext);
+        }
+    });
+
     const startView = async ({ resetSkeleton = true } = {}) => {
         if (resetSkeleton) showSkeleton(content, skeleton || 'generic');
 
@@ -162,7 +227,9 @@ export async function initEmployeePage({
                 return null;
             }
 
+            activeUser = user;
             const employee = getEmployeeByAuthUserId(user.id);
+            activeEmployee = employee;
             if (employee) {
                 syncAllApprovedLeavesToAttendance({ employeeId: employee.id });
             }
@@ -176,23 +243,23 @@ export async function initEmployeePage({
                 return null;
             }
 
-            const context = {
+            activeContext = {
                 user,
-                employee,
+                employee: activeEmployee,
                 getEmployee: () => getEmployeeByAuthUserId(user.id),
                 settings: getSettings(),
                 refreshShell: () => mountShell(getSettings(), user, getEmployeeByAuthUserId(user.id)),
             };
 
             if (typeof renderContent === 'function') {
-                await renderContent(context);
+                await renderContent(activeContext);
             }
 
-            return context;
+            return activeContext;
         } catch (error) {
             console.error('Unable to load employee page.', error);
             showSkeletonError(content, {
-                message: error.message || 'Could not reach the Laravel authentication service.',
+                message: error.message || t('errors.authReachFailed'),
                 onRetry: () => startView(),
             });
             return null;
@@ -204,6 +271,9 @@ export async function initEmployeePage({
 
 function renderUnlinkedAccountState(container, user) {
     if (!container) return;
+    const safeEmail = user?.email ? escapeHtml(user.email) : escapeHtml(t('nav.employee'));
+    const safeId = Number(user?.id) || t('common.none');
+
     container.innerHTML = `
         <section class="mx-auto mt-6 max-w-2xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm dark:border-amber-900/60 dark:bg-slate-900">
             <div class="flex items-start gap-4">
@@ -214,15 +284,15 @@ function renderUnlinkedAccountState(container, user) {
                     </svg>
                 </span>
                 <div>
-                    <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Employee HR Profile Not Linked</h2>
+                    <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('errors.unlinkedTitle'))}</h2>
                     <p class="mt-1.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                        Authenticated as <strong>${user?.email ? String(user.email).replace(/</g, '&lt;') : 'Employee'}</strong> (Auth User #${Number(user?.id) || '—'}), but no HR employee record in this browser's Local Storage matches your account.
+                        ${escapeHtml(t('errors.unlinkedBody', { email: safeEmail, id: safeId }))}
                     </p>
                     <p class="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
-                        Ask your Administrator to create or link your Employee profile to Auth User #${Number(user?.id) || '—'} in the Admin Panel on this browser.
+                        ${escapeHtml(t('errors.unlinkedHint', { id: safeId }))}
                     </p>
                     <button type="button" data-unlinked-logout class="mt-4 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900">
-                        Log out
+                        ${escapeHtml(t('nav.logout'))}
                     </button>
                 </div>
             </div>
@@ -233,23 +303,25 @@ function renderUnlinkedAccountState(container, user) {
         try {
             await logoutAndRedirect();
         } catch (err) {
-            toastError(err.message || 'Logout failed.');
+            toastError(err.message || t('toast.logoutFailed'));
         }
     });
 }
 
-// Connects sidebar, theme, dropdown, and logout controls in the shared shell.
+let outsideClickBound = false;
+
+// Connects sidebar, theme, language selector, dropdown, and logout controls in the shared shell.
 function bindShellEvents({ refreshShell }) {
     const sidebar = document.getElementById('admin-sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
 
     const closeMobileSidebar = () => {
-        sidebar?.classList.add('-translate-x-full');
+        sidebar?.classList.add('is-mobile-closed');
         backdrop?.classList.add('hidden');
     };
 
     const openMobileSidebar = () => {
-        sidebar?.classList.remove('-translate-x-full');
+        sidebar?.classList.remove('is-mobile-closed');
         backdrop?.classList.remove('hidden');
     };
 
@@ -268,17 +340,41 @@ function bindShellEvents({ refreshShell }) {
         window.dispatchEvent(new CustomEvent('ems:theme-changed'));
     });
 
+    const langBtn = document.getElementById('language-toggle-btn');
+    const langMenu = document.getElementById('language-menu');
     const notifBtn = document.getElementById('notifications-toggle-btn');
     const notifMenu = document.getElementById('notifications-menu');
     const profileBtn = document.getElementById('profile-toggle-btn');
     const profileMenu = document.getElementById('profile-menu');
 
     const closeAllMenus = () => {
+        langMenu?.classList.add('hidden');
+        langBtn?.setAttribute('aria-expanded', 'false');
         notifMenu?.classList.add('hidden');
         notifBtn?.setAttribute('aria-expanded', 'false');
         profileMenu?.classList.add('hidden');
         profileBtn?.setAttribute('aria-expanded', 'false');
     };
+
+    langBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = langMenu?.classList.contains('hidden');
+        closeAllMenus();
+        if (willOpen) {
+            langMenu?.classList.remove('hidden');
+            langBtn.setAttribute('aria-expanded', 'true');
+        }
+    });
+
+    document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const nextLang = btn.getAttribute('data-lang-choice');
+            closeAllMenus();
+            if (nextLang) {
+                await setLanguage(nextLang);
+            }
+        });
+    });
 
     notifBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -300,11 +396,23 @@ function bindShellEvents({ refreshShell }) {
         }
     });
 
-    document.addEventListener('click', (e) => {
-        if (!e.target.closest('#notifications-dropdown-wrap') && !e.target.closest('#profile-dropdown-wrap')) {
-            closeAllMenus();
-        }
-    });
+    if (!outsideClickBound) {
+        outsideClickBound = true;
+        document.addEventListener('click', (e) => {
+            if (
+                !e.target.closest('#language-dropdown-wrap')
+                && !e.target.closest('#notifications-dropdown-wrap')
+                && !e.target.closest('#profile-dropdown-wrap')
+            ) {
+                document.getElementById('language-menu')?.classList.add('hidden');
+                document.getElementById('language-toggle-btn')?.setAttribute('aria-expanded', 'false');
+                document.getElementById('notifications-menu')?.classList.add('hidden');
+                document.getElementById('notifications-toggle-btn')?.setAttribute('aria-expanded', 'false');
+                document.getElementById('profile-menu')?.classList.add('hidden');
+                document.getElementById('profile-toggle-btn')?.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
 
     document.querySelectorAll('[data-action="logout"]').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -313,7 +421,7 @@ function bindShellEvents({ refreshShell }) {
                 await logoutAndRedirect();
             } catch (error) {
                 console.error('Logout failed.', error);
-                toastError(error.message || 'Unable to log out. Please try again.');
+                toastError(error.message || t('toast.logoutFailed'));
                 btn.disabled = false;
             }
         });

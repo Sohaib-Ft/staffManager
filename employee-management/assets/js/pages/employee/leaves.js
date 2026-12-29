@@ -3,6 +3,7 @@ import { initEmployeePage } from '../../components/layout.js';
 import { closeModal, confirmDialog, openModal } from '../../components/modal.js';
 import { toastError, toastSuccess } from '../../components/notification.js';
 import { setGlobalSearchValue } from '../../components/search.js';
+import { t, translateLeaveType, translateStatus } from '../../i18n/index.js';
 import {
     cancelPendingLeaveRequest,
     createLeaveRequest,
@@ -12,7 +13,7 @@ import {
     LEAVE_STATUSES,
     LEAVE_TYPES,
 } from '../../services/leave.service.js';
-import { formatDate, renderStatusBadge } from '../../utils/formatters.js';
+import { formatDate, formatNumber, renderStatusBadge } from '../../utils/formatters.js';
 import { escapeHtml, getDaysBetweenInclusive, getTodayISO, normalizeSearchText } from '../../utils/helpers.js';
 import { icon } from '../../utils/icons.js';
 import { applyFormErrors } from '../../utils/validation.js';
@@ -30,56 +31,58 @@ const state = {
     pageSize: 10,
 };
 
+function formatDurationLabel(days) {
+    return days > 0 ? t(days > 1 ? 'common.dayMany' : 'common.dayOne', { count: days }) : t('leaves.invalidRange');
+}
+
 function openSubmitLeaveModal(employee) {
     const today = getTodayISO();
 
     const bodyHtml = `
         <form id="emp-leave-form" novalidate class="space-y-4">
-
-
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Leave Type <span class="text-rose-500">*</span></label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.leaves.leaveType'))} <span class="text-rose-500">*</span></label>
                 <select name="leaveType" required class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                    ${LEAVE_TYPES.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+                    ${LEAVE_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}">${escapeHtml(translateLeaveType(typeOpt))}</option>`).join('')}
                 </select>
                 <p data-error-for="leaveType" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
             </div>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Start Date <span class="text-rose-500">*</span></label>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.leaves.startDate'))} <span class="text-rose-500">*</span></label>
                     <input name="startDate" id="emp-leave-start" type="date" required value="${today}" class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                     <p data-error-for="startDate" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">End Date <span class="text-rose-500">*</span></label>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.leaves.endDate'))} <span class="text-rose-500">*</span></label>
                     <input name="endDate" id="emp-leave-end" type="date" required value="${today}" class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                     <p data-error-for="endDate" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Duration</label>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.leaves.duration'))}</label>
                     <div id="emp-leave-days-preview" class="mt-1.5 flex h-[38px] items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold tabular-nums text-slate-800 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
-                        1 day
+                        ${escapeHtml(formatDurationLabel(1))}
                     </div>
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Reason <span class="text-rose-500">*</span></label>
-                <textarea name="reason" rows="3" required placeholder="Briefly describe the reason for your leave request..." class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></textarea>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.leaves.reason'))} <span class="text-rose-500">*</span></label>
+                <textarea name="reason" rows="3" required placeholder="${escapeHtml(t('employeePortal.leaves.reasonPlaceholder'))}" class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></textarea>
                 <p data-error-for="reason" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
             </div>
         </form>
     `;
 
     openModal({
-        title: 'Submit Leave Request',
-        subtitle: 'Your request will be reviewed by an Administrator.',
+        title: t('employeePortal.leaves.modalTitle'),
+        subtitle: t('employeePortal.leaves.modalSubtitle'),
         size: 'md',
         bodyHtml,
         footerHtml: `
-            <button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">Cancel</button>
-            <button type="submit" form="emp-leave-form" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Submit Request</button>
+            <button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">${escapeHtml(t('common.cancel'))}</button>
+            <button type="submit" form="emp-leave-form" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">${escapeHtml(t('employeePortal.leaves.submitRequest'))}</button>
         `,
         onMount: (root) => {
             const form = root.querySelector('#emp-leave-form');
@@ -89,7 +92,7 @@ function openSubmitLeaveModal(employee) {
 
             const syncDays = () => {
                 const days = getDaysBetweenInclusive(startInput.value, endInput.value);
-                preview.textContent = days > 0 ? `${days} day${days > 1 ? 's' : ''}` : 'Invalid range';
+                preview.textContent = formatDurationLabel(days);
             };
             startInput?.addEventListener('input', syncDays);
             endInput?.addEventListener('input', syncDays);
@@ -103,13 +106,12 @@ function openSubmitLeaveModal(employee) {
                 const days = getDaysBetweenInclusive(startDate, endDate);
 
                 if (startDate && endDate && days <= 0) {
-                    applyFormErrors(form, { endDate: 'End date must not be before start date.' });
-                    toastError('Please select a valid date range.');
+                    applyFormErrors(form, { endDate: t('employeePortal.leaves.endBeforeStartInline') });
+                    toastError(t('employeePortal.leaves.validDateRangeError'));
                     return;
                 }
 
                 try {
-                    // Always enforce authenticated employee.id; never accept an employeeId from form input.
                     createLeaveRequest({
                         employeeId: employee.id,
                         leaveType: fd.get('leaveType'),
@@ -118,12 +120,12 @@ function openSubmitLeaveModal(employee) {
                         reason: fd.get('reason'),
                     });
                     closeModal();
-                    toastSuccess('Leave request submitted.');
+                    toastSuccess(t('employeePortal.leaves.submittedToast'));
                     pageContext?.refreshShell?.();
                     renderPage();
                 } catch (err) {
                     if (err.errors) applyFormErrors(form, err.errors);
-                    toastError(err.message || 'Unable to submit leave request.');
+                    toastError(err.message || t('employeePortal.leaves.unableSubmit'));
                 }
             });
         },
@@ -136,46 +138,46 @@ function openLeaveViewModal(leave) {
             <div class="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
                 <div>
                     <p class="font-mono text-[11px] text-slate-400">${escapeHtml(leave.id)}</p>
-                    <p class="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(leave.leaveType)}</p>
+                    <p class="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(translateLeaveType(leave.leaveType))}</p>
                 </div>
                 ${renderStatusBadge(leave.status)}
             </div>
 
             <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <div>
-                    <dt class="text-slate-400">Start Date</dt>
+                    <dt class="text-slate-400">${escapeHtml(t('employeePortal.leaves.startDate'))}</dt>
                     <dd class="mt-1 font-semibold tabular-nums text-slate-900 dark:text-slate-100">${formatDate(leave.startDate)}</dd>
                 </div>
                 <div>
-                    <dt class="text-slate-400">End Date</dt>
+                    <dt class="text-slate-400">${escapeHtml(t('employeePortal.leaves.endDate'))}</dt>
                     <dd class="mt-1 font-semibold tabular-nums text-slate-900 dark:text-slate-100">${formatDate(leave.endDate)}</dd>
                 </div>
                 <div>
-                    <dt class="text-slate-400">Duration</dt>
-                    <dd class="mt-1 font-semibold tabular-nums text-slate-900 dark:text-slate-100">${leave.days} day${leave.days > 1 ? 's' : ''}</dd>
+                    <dt class="text-slate-400">${escapeHtml(t('employeePortal.leaves.duration'))}</dt>
+                    <dd class="mt-1 font-semibold tabular-nums text-slate-900 dark:text-slate-100">${escapeHtml(formatDurationLabel(leave.days))}</dd>
                 </div>
             </dl>
 
             <div>
-                <p class="font-medium text-slate-500 dark:text-slate-400">Reason</p>
+                <p class="font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.leaves.reason'))}</p>
                 <p class="mt-1.5 rounded-xl border border-slate-200 bg-white p-3 leading-5 text-slate-700 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-300">${escapeHtml(leave.reason)}</p>
             </div>
 
             ${leave.status !== 'Pending' ? `
                 <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-                    <p class="font-semibold text-slate-800 dark:text-slate-200">Reviewed by ${escapeHtml(leave.reviewedBy || 'Administrator')} on ${formatDate(leave.reviewedAt)}</p>
-                    <p class="mt-1 text-slate-600 dark:text-slate-400">${escapeHtml(leave.reviewNote || 'No review note provided.')}</p>
+                    <p class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(t('employeePortal.leaves.reviewedBy', { name: leave.reviewedBy || t('nav.admin'), date: formatDate(leave.reviewedAt) }))}</p>
+                    <p class="mt-1 text-slate-600 dark:text-slate-400">${escapeHtml(leave.reviewNote || t('employeePortal.leaves.noReviewNote'))}</p>
                 </div>
-            ` : '<p class="text-slate-500 dark:text-slate-400">Status: Pending administrator decision.</p>'}
+            ` : `<p class="text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.leaves.pendingDecision'))}</p>`}
         </div>
     `;
 
     openModal({
-        title: `Leave Request · ${leave.id}`,
-        subtitle: `Submitted on ${formatDate(leave.requestDate)}`,
+        title: t('employeePortal.leaves.detailTitle', { id: leave.id }),
+        subtitle: t('employeePortal.leaves.detailSubtitle', { date: formatDate(leave.requestDate) }),
         size: 'md',
         bodyHtml,
-        footerHtml: `<button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">Close</button>`,
+        footerHtml: `<button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">${escapeHtml(t('common.close'))}</button>`,
     });
 }
 
@@ -184,7 +186,7 @@ function getFilteredLeaves(employeeId) {
     const q = normalizeSearchText(state.search);
 
     const filtered = all.filter((lv) => {
-        if (q && !normalizeSearchText(`${lv.id} ${lv.leaveType} ${lv.status} ${lv.reason} ${lv.startDate}`).includes(q)) return false;
+        if (q && !normalizeSearchText(`${lv.id} ${lv.leaveType} ${translateLeaveType(lv.leaveType)} ${lv.status} ${translateStatus(lv.status)} ${lv.reason} ${lv.startDate}`).includes(q)) return false;
         if (state.status && lv.status !== state.status) return false;
         if (state.leaveType && lv.leaveType !== state.leaveType) return false;
         if (state.date && (state.date < lv.startDate || state.date > lv.endDate)) return false;
@@ -224,16 +226,16 @@ function renderPage() {
                     <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                         ${icon('calendar-days', 'h-5 w-5')}
                     </span>
-                    <span>My leave requests</span>
+                    <span>${escapeHtml(t('employeePortal.leaves.heading'))}</span>
                 </p>
                 <div class="flex flex-wrap items-center gap-2.5">
                     <button type="button" id="emp-export-leaves-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                         ${icon('download', 'h-4 w-4 text-slate-500')}
-                        <span>Export CSV</span>
+                        <span>${escapeHtml(t('common.exportCsv'))}</span>
                     </button>
                     <button type="button" id="emp-add-leave-btn" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">
                         ${icon('plus', 'h-4 w-4')}
-                        <span>Submit Leave Request</span>
+                        <span>${escapeHtml(t('employeePortal.leaves.submitBtn'))}</span>
                     </button>
                 </div>
             </div>
@@ -241,24 +243,24 @@ function renderPage() {
             <!-- Leave Summary -->
             <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Requests</p>
-                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${stats.total}</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.leaves.kpis.total'))}</p>
+                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${formatNumber(stats.total)}</p>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Pending Requests</p>
-                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">${stats.pending}</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.leaves.kpis.pending'))}</p>
+                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">${formatNumber(stats.pending)}</p>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Approved Requests</p>
-                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${stats.approved}</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.leaves.kpis.approved'))}</p>
+                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${formatNumber(stats.approved)}</p>
                 </div>
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Rejected Requests</p>
-                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">${stats.rejected}</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.leaves.kpis.rejected'))}</p>
+                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">${formatNumber(stats.rejected)}</p>
                 </div>
                 <div class="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-1 dark:border-slate-800 dark:bg-slate-900">
-                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Approved Leave Days</p>
-                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${stats.totalApprovedDays}d</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.leaves.kpis.approvedDays'))}</p>
+                    <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${escapeHtml(t('common.dayShort', { count: stats.totalApprovedDays }))}</p>
                 </div>
             </div>
 
@@ -267,21 +269,21 @@ function renderPage() {
                     <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
                         ${['', ...LEAVE_STATUSES].map((st) => `
                             <button type="button" data-emp-leave-tab="${escapeHtml(st)}" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${state.status === st ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-400'}">
-                                ${st || 'All'}
+                                ${escapeHtml(st ? translateStatus(st) : t('common.all'))}
                             </button>
                         `).join('')}
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2.5">
                         <select id="emp-leave-type-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            <option value="">All Leave Types</option>
-                            ${LEAVE_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${state.leaveType === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+                            <option value="">${escapeHtml(t('employeePortal.leaves.allLeaveTypes'))}</option>
+                            ${LEAVE_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${state.leaveType === typeOpt ? 'selected' : ''}>${escapeHtml(translateLeaveType(typeOpt))}</option>`).join('')}
                         </select>
 
-                        <input id="emp-leave-date-filter" type="date" value="${escapeHtml(state.date)}" title="Filter requests covering date" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <input id="emp-leave-date-filter" type="date" value="${escapeHtml(state.date)}" title="${escapeHtml(t('employeePortal.leaves.filterDateTitle'))}" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
 
                         ${(state.search || state.status || state.leaveType || state.date) ? `
-                            <button type="button" id="emp-leave-clear-filters" class="h-9 rounded-lg px-2.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40">Reset</button>
+                            <button type="button" id="emp-leave-clear-filters" class="h-9 rounded-lg px-2.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40">${escapeHtml(t('common.reset'))}</button>
                         ` : ''}
                     </div>
                 </div>
@@ -299,11 +301,11 @@ function bindEvents(employee, all, filtered) {
 
     document.getElementById('emp-export-leaves-btn')?.addEventListener('click', () => {
         if (!filtered.length) {
-            toastError('No leave requests match your filters.');
+            toastError(t('employeePortal.leaves.noExportToast'));
             return;
         }
         exportEmployeeLeavesToCsv(employee, filtered);
-        toastSuccess(`Exported ${filtered.length} personal leave request(s).`);
+        toastSuccess(t('employeePortal.leaves.exportedToast', { count: filtered.length }));
     });
 
     document.querySelectorAll('[data-emp-leave-tab]').forEach((btn) => {
@@ -346,63 +348,63 @@ function bindEvents(employee, all, filtered) {
         columns: [
             {
                 key: 'id',
-                label: 'Request ID',
+                label: t('employeePortal.leaves.colRequestId'),
                 sortable: true,
                 render: (lv) => `<span class="font-mono text-xs text-slate-500 dark:text-slate-400">${escapeHtml(lv.id)}</span>`,
             },
             {
                 key: 'leaveType',
-                label: 'Leave Type',
+                label: t('employeePortal.leaves.colLeaveType'),
                 sortable: true,
-                render: (lv) => `<span class="text-xs font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(lv.leaveType)}</span>`,
+                render: (lv) => `<span class="text-xs font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(translateLeaveType(lv.leaveType))}</span>`,
             },
             {
                 key: 'startDate',
-                label: 'Start Date',
+                label: t('employeePortal.leaves.colStartDate'),
                 sortable: true,
                 render: (lv) => `<span class="tabular-nums text-xs">${formatDate(lv.startDate)}</span>`,
             },
             {
                 key: 'endDate',
-                label: 'End Date',
+                label: t('employeePortal.leaves.colEndDate'),
                 sortable: true,
                 render: (lv) => `<span class="tabular-nums text-xs">${formatDate(lv.endDate)}</span>`,
             },
             {
                 key: 'days',
-                label: 'Days',
+                label: t('employeePortal.leaves.colDays'),
                 sortable: true,
-                render: (lv) => `<span class="tabular-nums text-xs font-semibold">${lv.days}d</span>`,
+                render: (lv) => `<span class="tabular-nums text-xs font-semibold">${escapeHtml(t('common.dayShort', { count: lv.days }))}</span>`,
             },
             {
                 key: 'requestDate',
-                label: 'Submitted',
+                label: t('employeePortal.leaves.colSubmitted'),
                 sortable: true,
                 render: (lv) => `<span class="tabular-nums text-xs text-slate-500 dark:text-slate-400">${formatDate(lv.requestDate)}</span>`,
             },
             {
                 key: 'status',
-                label: 'Status',
+                label: t('employeePortal.leaves.colStatus'),
                 sortable: true,
                 render: (lv) => renderStatusBadge(lv.status),
             },
             {
                 key: 'reviewNote',
-                label: 'Review Note',
+                label: t('employeePortal.leaves.colReviewNote'),
                 render: (lv) => `<span class="block max-w-[180px] truncate text-xs text-slate-500 dark:text-slate-400" title="${escapeHtml(lv.reviewNote || '')}">${escapeHtml(lv.reviewNote || '—')}</span>`,
             },
             {
                 key: 'actions',
-                label: 'Actions',
+                label: t('employeePortal.leaves.colActions'),
                 align: 'right',
                 render: (lv) => `
                     <div class="inline-flex items-center justify-end gap-1">
-                        <button type="button" data-emp-leave-view="${escapeHtml(lv.id)}" title="View request" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                        <button type="button" data-emp-leave-view="${escapeHtml(lv.id)}" title="${escapeHtml(t('employeePortal.leaves.viewRequest'))}" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
                             ${icon('eye', 'h-4 w-4')}
                         </button>
                         ${lv.status === 'Pending' ? `
-                            <button type="button" data-emp-leave-cancel="${escapeHtml(lv.id)}" title="Cancel pending request" class="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50">
-                                Cancel
+                            <button type="button" data-emp-leave-cancel="${escapeHtml(lv.id)}" title="${escapeHtml(t('employeePortal.leaves.cancelPendingTitle'))}" class="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50">
+                                ${escapeHtml(t('common.cancel'))}
                             </button>
                         ` : ''}
                     </div>
@@ -435,10 +437,10 @@ function bindEvents(employee, all, filtered) {
         },
         emptyState: {
             iconName: state.search ? 'search' : 'calendar-days',
-            title: all.length === 0 ? 'No leave requests submitted' : 'No matching leave requests',
+            title: all.length === 0 ? t('employeePortal.leaves.emptyTitle') : t('employeePortal.leaves.emptyFilteredTitle'),
             description: all.length === 0
-                ? 'Submit a leave request whenever you need time off.'
-                : 'Adjust your status, leave type, or date filter.',
+                ? t('employeePortal.leaves.emptyDesc')
+                : t('employeePortal.leaves.emptyFilteredDesc'),
         },
     });
 
@@ -458,20 +460,25 @@ function bindEvents(employee, all, filtered) {
             if (!lv) return;
 
             const confirmed = await confirmDialog({
-                title: 'Cancel Leave Request',
-                message: `Cancel your pending ${lv.leaveType} request (${lv.id}) from ${formatDate(lv.startDate)} to ${formatDate(lv.endDate)}?`,
-                confirmLabel: 'Cancel Request',
+                title: t('employeePortal.leaves.cancelConfirmTitle'),
+                message: t('employeePortal.leaves.cancelConfirmMsg', {
+                    type: translateLeaveType(lv.leaveType),
+                    id: lv.id,
+                    start: formatDate(lv.startDate),
+                    end: formatDate(lv.endDate),
+                }),
+                confirmLabel: t('employeePortal.leaves.cancelConfirmBtn'),
                 variant: 'danger',
             });
             if (!confirmed) return;
 
             try {
                 cancelPendingLeaveRequest(lv.id, employee.id);
-                toastSuccess(`Cancelled leave request ${lv.id}.`);
+                toastSuccess(t('employeePortal.leaves.cancelledToast', { id: lv.id }));
                 pageContext?.refreshShell?.();
                 renderPage();
             } catch (err) {
-                toastError(err.message || 'Unable to cancel leave request.');
+                toastError(err.message || t('employeePortal.leaves.unableCancel'));
             }
         });
     });
@@ -479,8 +486,8 @@ function bindEvents(employee, all, filtered) {
 
 initEmployeePage({
     activePage: 'leaves',
-    title: 'My Leaves',
-    breadcrumbs: [{ label: 'Leaves' }],
+    titleKey: 'nav.myLeaves',
+    breadcrumbs: [{ labelKey: 'nav.leaves' }],
     onSearch: (val) => {
         state.search = val;
         state.page = 1;

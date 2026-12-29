@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { escapeHtml } from './helpers.js';
 import { icon } from './icons.js';
 
@@ -584,7 +585,7 @@ export function waitForSkeleton(container) {
 }
 
 // Replaces the skeleton with a discreet error card and a retry button.
-export function showSkeletonError(container, { message = 'Impossible de charger cette vue.', onRetry = null } = {}) {
+export function showSkeletonError(container, { message = t('errors.couldNotLoadView'), onRetry = null } = {}) {
     if (!container) return;
 
     container.removeAttribute('aria-busy');
@@ -595,10 +596,10 @@ export function showSkeletonError(container, { message = 'Impossible de charger 
                 <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
                     ${icon('alert-circle', 'h-5 w-5')}
                 </div>
-                <p class="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">Unable to load content</p>
+                <p class="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(t('errors.unableToLoad'))}</p>
                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(message)}</p>
                 <button type="button" data-skeleton-retry class="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">
-                    Réessayer
+                    ${escapeHtml(t('common.retry'))}
                 </button>
             </div>
         </div>

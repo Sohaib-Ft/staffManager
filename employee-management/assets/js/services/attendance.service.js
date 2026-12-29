@@ -1,13 +1,54 @@
 import { STORAGE_KEYS } from '../config/config.js';
-import { calculateWorkingHours, getDateRangeInclusive, getMonthISO, getTodayISO, toCsvAndDownload } from '../utils/helpers.js';
+import { t, translateStatus } from '../i18n/index.js';
+import { formatHoursClock } from '../utils/formatters.js';
+import { calculateWorkingHours, calculateWorkingMinutes, getDateRangeInclusive, getMonthISO, getTodayISO, toCsvAndDownload } from '../utils/helpers.js';
 import { generateUniqueId, readCollection, writeCollection } from '../utils/storage.js';
 import { Rules, validateFields } from '../utils/validation.js';
 import { logActivity } from './activity.service.js';
 
 export const ATTENDANCE_STATUSES = ['Present', 'Absent', 'Late', 'Half-day', 'On Leave'];
+export const DAILY_WORKING_HOURS = 8;
 
 function isNonWorkingStatus(status) {
     return status === 'Absent' || status === 'On Leave';
+}
+
+export function getAttendanceWorkSummary(record) {
+    if (!record || isNonWorkingStatus(record.status)) {
+        return { state: 'not-working', workingHours: null, difference: null };
+    }
+
+    const minutes = calculateWorkingMinutes(record.checkIn, record.checkOut);
+    if (minutes === null) {
+        return { state: 'incomplete', workingHours: null, difference: null };
+    }
+
+    const workingHours = Math.round((minutes / 60) * 10000) / 10000;
+    const difference = Math.round((workingHours - DAILY_WORKING_HOURS) * 10000) / 10000;
+    return {
+        state: difference > 0 ? 'overtime' : difference < 0 ? 'remaining' : 'complete',
+        workingHours,
+        difference,
+    };
+}
+
+export function getWorkingHoursMetrics(records = []) {
+    let totalHours = 0;
+    let completedDays = 0;
+
+    for (const record of records) {
+        const summary = getAttendanceWorkSummary(record);
+        if (summary.workingHours === null) continue;
+        totalHours += summary.workingHours;
+        completedDays += 1;
+    }
+
+    totalHours = Math.round(totalHours * 100) / 100;
+    return {
+        totalHours,
+        completedDays,
+        averageHours: completedDays ? Math.round((totalHours / completedDays) * 100) / 100 : 0,
+    };
 }
 
 export function getApprovedLeavesForDate(date) {
@@ -115,8 +156,10 @@ export function getAttendanceEnriched() {
         if (!emp) continue;
 
         seenKeys.add(key);
+        const hours = getAttendanceWorkSummary(rec).workingHours;
         enriched.push({
             ...rec,
+            workingHours: hours,
             employeeName: `${emp.firstName} ${emp.lastName}`.trim() || 'Unknown Employee',
             employeePhoto: emp.photo || '',
             firstName: emp.firstName || '',
@@ -137,7 +180,7 @@ export function getAttendanceEnriched() {
  */
 export function initializeDailyAttendance(date = getTodayISO()) {
     if (!isValidISODate(date)) {
-        throw new Error('Please provide a valid attendance date (YYYY-MM-DD).');
+        throw new Error(t('validation.validAttendanceDate'));
     }
 
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
@@ -402,8 +445,10 @@ export function getDailyAttendanceRecords(date = getTodayISO()) {
         if (!emp || !isAttendanceRecordEligible(rec, emp)) continue;
 
         seenEmployees.add(rec.employeeId);
+        const hours = getAttendanceWorkSummary(rec).workingHours;
         rows.push({
             ...rec,
+            workingHours: hours,
             employeeName: `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Unknown Employee',
             employeePhoto: emp.photo || '',
             firstName: emp.firstName || '',
@@ -498,42 +543,42 @@ export function cleanupIneligibleAttendanceRecords() {
 
 export function validateAttendancePayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
-        { field: 'employeeId', label: 'Employee', value: payload.employeeId, checks: [Rules.required] },
-        { field: 'date', label: 'Date', value: payload.date, checks: [Rules.required] },
-        { field: 'status', label: 'Attendance status', value: payload.status, checks: [Rules.required] },
+        { field: 'employeeId', label: t('attendance.colEmployee'), value: payload.employeeId, checks: [Rules.required] },
+        { field: 'date', label: t('leaves.approval.colDate'), value: payload.date, checks: [Rules.required] },
+        { field: 'status', label: t('attendance.attendanceStatus'), value: payload.status, checks: [Rules.required] },
     ]);
 
     if (payload.date && !isValidISODate(payload.date)) {
-        errors.date = 'Attendance date must be a valid YYYY-MM-DD date.';
+        errors.date = t('validation.validAttendanceDate');
     }
 
     if (payload.status && !ATTENDANCE_STATUSES.includes(payload.status)) {
-        errors.status = 'Invalid attendance status.';
+        errors.status = t('validation.invalidAttendanceStatus');
     }
 
     const employee = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === payload.employeeId);
     if (payload.employeeId && !employee) {
-        errors.employeeId = 'Selected employee does not exist.';
+        errors.employeeId = t('validation.selectedEmployeeMissing');
     } else if (employee && payload.date && isValidISODate(payload.date) && employee.hireDate && payload.date < employee.hireDate) {
-        errors.date = `Date cannot be earlier than employee hire date (${employee.hireDate}).`;
+        errors.date = t('validation.dateBeforeHireDate', { hireDate: employee.hireDate });
     }
 
     const checkIn = String(payload.checkIn || '').trim();
     const checkOut = String(payload.checkOut || '').trim();
 
     if (checkIn && !isValidTimeHHMM(checkIn)) {
-        errors.checkIn = 'Check-in must be a valid HH:MM time (00:00–23:59).';
+        errors.checkIn = t('validation.invalidCheckIn');
     }
     if (checkOut && !isValidTimeHHMM(checkOut)) {
-        errors.checkOut = 'Check-out must be a valid HH:MM time (00:00–23:59).';
+        errors.checkOut = t('validation.invalidCheckOut');
     }
 
     if (!isNonWorkingStatus(payload.status)) {
         if (checkOut && !checkIn) {
-            errors.checkIn = 'Check-in time is required when a check-out time is entered.';
+            errors.checkIn = t('validation.checkInRequiredForCheckOut');
         }
-        if (checkIn && checkOut && !errors.checkIn && !errors.checkOut && calculateWorkingHours(checkIn, checkOut) <= 0) {
-            errors.checkOut = 'Check-out time must be later than check-in time.';
+        if (checkIn && checkOut && !errors.checkIn && !errors.checkOut && calculateWorkingMinutes(checkIn, checkOut) === null) {
+            errors.checkOut = t('validation.checkOutAfterCheckIn');
         }
     }
 
@@ -541,7 +586,7 @@ export function validateAttendancePayload(payload, editingId = null) {
         (rec) => rec.id !== editingId && rec.employeeId === payload.employeeId && rec.date === payload.date
     );
     if (duplicate) {
-        errors.date = 'An attendance record already exists for this employee on the selected date.';
+        errors.date = t('validation.duplicateAttendance');
     }
 
     return {
@@ -553,7 +598,7 @@ export function validateAttendancePayload(payload, editingId = null) {
 export function createAttendance(payload) {
     const validation = validateAttendancePayload(payload);
     if (!validation.valid) {
-        const err = new Error('Please fix the highlighted attendance fields.');
+        const err = new Error(t('validation.fixAttendanceFields'));
         err.errors = validation.errors;
         throw err;
     }
@@ -596,12 +641,12 @@ export function updateAttendance(id, payload) {
     const records = getAllAttendance();
     const index = records.findIndex((r) => r.id === id);
     if (index === -1) {
-        throw new Error('Attendance record not found.');
+        throw new Error(t('validation.attendanceNotFound'));
     }
 
     const validation = validateAttendancePayload(payload, id);
     if (!validation.valid) {
-        const err = new Error('Please fix the highlighted attendance fields.');
+        const err = new Error(t('validation.fixAttendanceFields'));
         err.errors = validation.errors;
         throw err;
     }
@@ -649,13 +694,13 @@ export function updateAttendance(id, payload) {
  */
 export function bulkUpdateDailyAttendance(date, employeeIds, targetStatus, { clearTimes = false, preserveOnLeave = true } = {}) {
     if (!isValidISODate(date)) {
-        throw new Error('Please provide a valid date (YYYY-MM-DD).');
+        throw new Error(t('validation.validDate'));
     }
     if (!ATTENDANCE_STATUSES.includes(targetStatus)) {
-        throw new Error('Invalid target attendance status.');
+        throw new Error(t('validation.invalidTargetStatus'));
     }
     if (!Array.isArray(employeeIds) || employeeIds.length === 0) {
-        throw new Error('Select at least one employee to update.');
+        throw new Error(t('validation.selectOneEmployee'));
     }
 
     // Ensure every eligible employee has a record on `date` first.
@@ -664,7 +709,7 @@ export function bulkUpdateDailyAttendance(date, employeeIds, targetStatus, { cle
     const eligibleSet = new Set(getEligibleEmployeesForDate(date).map((e) => e.id));
     const targetSet = new Set(employeeIds.filter((id) => eligibleSet.has(id)));
     if (targetSet.size === 0) {
-        throw new Error('No eligible employees were selected for this date.');
+        throw new Error(t('validation.noEligibleEmployees'));
     }
 
     const approvedLeaveMap = getApprovedLeaveMapForDate(date);
@@ -726,7 +771,7 @@ export function deleteAttendance(id) {
     const records = getAllAttendance();
     const target = records.find((r) => r.id === id);
     if (!target) {
-        throw new Error('Attendance record not found.');
+        throw new Error(t('validation.attendanceNotFound'));
     }
 
     writeCollection(STORAGE_KEYS.ATTENDANCE, records.filter((r) => r.id !== id));
@@ -763,10 +808,12 @@ export function getDailyAttendanceSummary(date = getTodayISO()) {
         if (counts[r.status] !== undefined) {
             counts[r.status] += 1;
         }
-        counts.totalHours += Number(r.workingHours) || 0;
     }
 
-    counts.totalHours = Math.round(counts.totalHours * 100) / 100;
+    const hoursMetrics = getWorkingHoursMetrics(records);
+    counts.totalHours = hoursMetrics.totalHours;
+    counts.averageHours = hoursMetrics.averageHours;
+    counts.completedHoursDays = hoursMetrics.completedDays;
     counts.presentEffective = counts.Present + counts.Late + counts['Half-day'];
     return counts;
 }
@@ -792,7 +839,7 @@ export function getMonthlyAttendanceSummary(monthISO = getMonthISO()) {
         if (totals[rec.status] !== undefined) {
             totals[rec.status] += 1;
         }
-        const hrs = Number(rec.workingHours) || 0;
+        const hrs = getAttendanceWorkSummary(rec).workingHours || 0;
         totals.totalHours += hrs;
 
         if (!byEmployee.has(rec.employeeId)) {
@@ -816,6 +863,7 @@ export function getMonthlyAttendanceSummary(monthISO = getMonthISO()) {
     }
 
     totals.totalHours = Math.round(totals.totalHours * 100) / 100;
+    totals.averageHours = getWorkingHoursMetrics(records).averageHours;
 
     return {
         totals,
@@ -847,7 +895,7 @@ export function exportAttendanceToCsv(records = getAttendanceEnriched()) {
         r.date,
         r.checkIn || '',
         r.checkOut || '',
-        r.workingHours,
+        formatHoursClock(getAttendanceWorkSummary(r).workingHours),
         r.status,
         r.notes || '',
     ]);
@@ -864,6 +912,7 @@ export function getEmployeeAttendance(employeeId) {
     if (!employeeId) return [];
     return getAllAttendance()
         .filter((rec) => rec.employeeId === employeeId)
+        .map((rec) => ({ ...rec, workingHours: getAttendanceWorkSummary(rec).workingHours }))
         .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
 }
 
@@ -882,10 +931,12 @@ export function getEmployeeAttendanceSummary(employeeId, records = getEmployeeAt
         if (summary[r.status] !== undefined) {
             summary[r.status] += 1;
         }
-        summary.totalHours += Number(r.workingHours) || 0;
     }
 
-    summary.totalHours = Math.round(summary.totalHours * 100) / 100;
+    const hoursMetrics = getWorkingHoursMetrics(records);
+    summary.totalHours = hoursMetrics.totalHours;
+    summary.averageHours = hoursMetrics.averageHours;
+    summary.completedHoursDays = hoursMetrics.completedDays;
     return summary;
 }
 
@@ -897,7 +948,7 @@ export function getTodayEmployeeAttendance(employeeId, date = getTodayISO()) {
 export function clockInEmployee(employeeId, checkInTime = getCurrentTimeHHMM()) {
     const emp = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === employeeId);
     if (!emp) {
-        throw new Error('Employee profile not found.');
+        throw new Error(t('validation.employeeProfileNotFound'));
     }
 
     const today = getTodayISO();
@@ -906,7 +957,7 @@ export function clockInEmployee(employeeId, checkInTime = getCurrentTimeHHMM()) 
     const timeStr = String(checkInTime || getCurrentTimeHHMM()).trim();
 
     if (!isValidTimeHHMM(timeStr)) {
-        throw new Error('Invalid check-in time.');
+        throw new Error(t('validation.invalidCheckInTime'));
     }
 
     const empName = `${emp.firstName} ${emp.lastName}`.trim();
@@ -920,7 +971,7 @@ export function clockInEmployee(employeeId, checkInTime = getCurrentTimeHHMM()) 
             && !existing.checkOut;
 
         if (!isAutoPlaceholder) {
-            throw new Error(`Attendance is already recorded for today (${today}).`);
+            throw new Error(t('validation.attendanceAlreadyToday', { date: today }));
         }
 
         const updated = {
@@ -979,36 +1030,37 @@ export function clockInEmployee(employeeId, checkInTime = getCurrentTimeHHMM()) 
 export function clockOutEmployee(employeeId, checkOutTime = getCurrentTimeHHMM()) {
     const emp = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === employeeId);
     if (!emp) {
-        throw new Error('Employee profile not found.');
+        throw new Error(t('validation.employeeProfileNotFound'));
     }
 
     const today = getTodayISO();
     const records = getAllAttendance();
     const index = records.findIndex((rec) => rec.employeeId === employeeId && rec.date === today);
     if (index === -1) {
-        throw new Error('No clock-in record found for today. Please clock in first.');
+        throw new Error(t('validation.noClockInToday'));
     }
 
     const current = records[index];
     if (isNonWorkingStatus(current.status)) {
-        throw new Error(`Cannot clock out on an ${current.status} attendance record.`);
+        throw new Error(t('validation.cannotClockOutStatus', { status: translateStatus(current.status) }));
     }
     if (!current.checkIn) {
-        throw new Error('Cannot clock out without a valid check-in time.');
+        throw new Error(t('validation.cannotClockOutNoCheckIn'));
     }
     if (current.checkOut) {
-        throw new Error(`Already clocked out today at ${current.checkOut}.`);
+        throw new Error(t('validation.alreadyClockedOut', { time: current.checkOut }));
     }
 
     const outTime = String(checkOutTime || getCurrentTimeHHMM()).trim();
     if (!isValidTimeHHMM(outTime)) {
-        throw new Error('Invalid check-out time.');
+        throw new Error(t('validation.invalidCheckOutTime'));
     }
 
-    const workingHours = calculateWorkingHours(current.checkIn, outTime);
-    if (workingHours <= 0) {
-        throw new Error('Check-out time must be later than your check-in time.');
+    const minutes = calculateWorkingMinutes(current.checkIn, outTime);
+    if (minutes === null) {
+        throw new Error(t('validation.checkOutAfterCheckIn'));
     }
+    const workingHours = calculateWorkingHours(current.checkIn, outTime);
 
     const updated = {
         ...current,
@@ -1041,7 +1093,7 @@ export function exportEmployeeAttendanceToCsv(employee, records = getEmployeeAtt
         r.date,
         r.checkIn || '',
         r.checkOut || '',
-        r.workingHours,
+        formatHoursClock(getAttendanceWorkSummary(r).workingHours),
         r.status,
         r.notes || '',
     ]);

@@ -1,10 +1,12 @@
+import { t } from '../i18n/index.js';
+import { formatNumber } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { icon } from '../utils/icons.js';
 
 export function renderEmptyState({
     iconName = 'database',
-    title = 'No records found',
-    description = 'Try adjusting your search or filter criteria, or create a new record.',
+    title = t('common.noRecordsFound'),
+    description = t('common.noRecordsDesc'),
     actionHtml = '',
 } = {}) {
     return `
@@ -49,7 +51,7 @@ export function renderDataTable(container, {
     const endIdx = Math.min(totalItems, currentPage * pageSize);
 
     const headerHtml = columns.map((col) => {
-        const alignClass = col.align === 'right' ? 'text-right' : 'text-left';
+        const alignClass = col.align === 'right' ? 'text-end' : 'text-start';
         const labelMarkup = typeof col.headerHtml === 'string' ? col.headerHtml : escapeHtml(col.label);
         if (!col.sortable) {
             return `<th scope="col" class="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${alignClass} ${col.headerClass || ''}">${labelMarkup}</th>`;
@@ -71,7 +73,7 @@ export function renderDataTable(container, {
     const bodyHtml = rows.map((row) => `
         <tr class="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
             ${columns.map((col) => {
-                const alignClass = col.align === 'right' ? 'text-right' : 'text-left';
+                const alignClass = col.align === 'right' ? 'text-end' : 'text-start';
                 const content = typeof col.render === 'function' ? col.render(row) : escapeHtml(row[col.key] ?? '—');
                 return `<td class="px-4 py-3.5 text-sm text-slate-700 dark:text-slate-300 ${alignClass} ${col.cellClass || ''}">${content}</td>`;
             }).join('')}
@@ -91,25 +93,25 @@ export function renderDataTable(container, {
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
             <div class="flex items-center gap-3">
-                <span class="tabular-nums">Showing <strong class="font-semibold text-slate-700 dark:text-slate-200">${startIdx}–${endIdx}</strong> of <strong class="font-semibold text-slate-700 dark:text-slate-200">${totalItems}</strong></span>
+                <span class="tabular-nums">${escapeHtml(t('common.showingOfPrefix'))} <strong class="font-semibold text-slate-700 dark:text-slate-200">${formatNumber(startIdx)}–${formatNumber(endIdx)}</strong> ${escapeHtml(t('common.of'))} <strong class="font-semibold text-slate-700 dark:text-slate-200">${formatNumber(totalItems)}</strong></span>
                 ${onPageSizeChange ? `
                     <label class="inline-flex items-center gap-1.5">
-                        <span>Rows:</span>
+                        <span>${escapeHtml(t('common.rows'))}</span>
                         <select data-table-pagesize class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            ${pageSizeOptions.map((size) => `<option value="${size}" ${size === pageSize ? 'selected' : ''}>${size}</option>`).join('')}
+                            ${pageSizeOptions.map((size) => `<option value="${size}" ${size === pageSize ? 'selected' : ''}>${formatNumber(size)}</option>`).join('')}
                         </select>
                     </label>
                 ` : ''}
             </div>
             <div class="flex items-center gap-1.5">
                 <button type="button" data-page-btn="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                    ${icon('chevron-left', 'h-3.5 w-3.5')}
-                    <span>Prev</span>
+                    ${icon('chevron-left', 'h-3.5 w-3.5 rtl-flip')}
+                    <span>${escapeHtml(t('common.prev'))}</span>
                 </button>
-                <span class="px-2 tabular-nums">Page <strong class="font-semibold text-slate-700 dark:text-slate-200">${currentPage}</strong> of ${totalPages}</span>
+                <span class="px-2 tabular-nums">${escapeHtml(t('common.page'))} <strong class="font-semibold text-slate-700 dark:text-slate-200">${formatNumber(currentPage)}</strong> ${escapeHtml(t('common.of'))} ${formatNumber(totalPages)}</span>
                 <button type="button" data-page-btn="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled' : ''} class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                    <span>Next</span>
-                    ${icon('chevron-right', 'h-3.5 w-3.5')}
+                    <span>${escapeHtml(t('common.next'))}</span>
+                    ${icon('chevron-right', 'h-3.5 w-3.5 rtl-flip')}
                 </button>
             </div>
         </div>

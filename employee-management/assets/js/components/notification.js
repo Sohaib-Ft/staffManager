@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { icon } from '../utils/icons.js';
 
@@ -29,7 +30,7 @@ function getContainer() {
     if (!container) {
         container = document.createElement('div');
         container.id = 'toast-container';
-        container.className = 'pointer-events-none fixed bottom-4 right-4 z-[80] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0';
+        container.className = 'pointer-events-none fixed bottom-4 end-4 z-[80] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0';
         container.setAttribute('aria-live', 'polite');
         document.body.appendChild(container);
     }
@@ -52,7 +53,7 @@ export function showToast({ type = 'info', title = '', message = '', duration = 
             ${title ? `<p class="text-sm font-semibold leading-5">${escapeHtml(title)}</p>` : ''}
             ${message ? `<p class="text-xs leading-5 text-slate-600 dark:text-slate-400 ${title ? 'mt-0.5' : ''}">${escapeHtml(message)}</p>` : ''}
         </div>
-        <button type="button" class="toast-close rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="Dismiss notification">
+        <button type="button" class="toast-close rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="${escapeHtml(t('toast.dismiss'))}">
             ${icon('x', 'h-4 w-4')}
         </button>
     `;
@@ -74,7 +75,7 @@ export function showToast({ type = 'info', title = '', message = '', duration = 
     return dismiss;
 }
 
-export const toastSuccess = (message, title = 'Success') => showToast({ type: 'success', title, message });
-export const toastError = (message, title = 'Error') => showToast({ type: 'error', title, message, duration: 5500 });
-export const toastWarning = (message, title = 'Warning') => showToast({ type: 'warning', title, message });
-export const toastInfo = (message, title = 'Info') => showToast({ type: 'info', title, message });
+export const toastSuccess = (message, title = t('toast.success')) => showToast({ type: 'success', title, message });
+export const toastError = (message, title = t('toast.error')) => showToast({ type: 'error', title, message, duration: 5500 });
+export const toastWarning = (message, title = t('toast.warning')) => showToast({ type: 'warning', title, message });
+export const toastInfo = (message, title = t('toast.info')) => showToast({ type: 'info', title, message });

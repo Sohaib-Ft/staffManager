@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '../config/config.js';
+import { t } from '../i18n/index.js';
 import { getTodayISO } from '../utils/helpers.js';
 import { generateUniqueId, readCollection, writeCollection } from '../utils/storage.js';
 import { Rules, validateFields } from '../utils/validation.js';
@@ -41,8 +42,8 @@ export function getDepartmentsWithCounts() {
 
 export function validateDepartmentPayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
-        { field: 'name', label: 'Department name', value: payload.name, checks: [Rules.required] },
-        { field: 'status', label: 'Status', value: payload.status, checks: [Rules.required] },
+        { field: 'name', label: t('departments.deptName'), value: payload.name, checks: [Rules.required] },
+        { field: 'status', label: t('departments.colStatus'), value: payload.status, checks: [Rules.required] },
     ]);
 
     const normalizedName = String(payload.name || '').trim().toLowerCase();
@@ -50,7 +51,7 @@ export function validateDepartmentPayload(payload, editingId = null) {
         (d) => d.id !== editingId && String(d.name || '').trim().toLowerCase() === normalizedName
     );
     if (duplicate) {
-        errors.name = 'A department with this name already exists.';
+        errors.name = t('validation.duplicateDepartmentName');
     }
 
     return {
@@ -62,7 +63,7 @@ export function validateDepartmentPayload(payload, editingId = null) {
 export function createDepartment(payload) {
     const validation = validateDepartmentPayload(payload);
     if (!validation.valid) {
-        const err = new Error('Please fix the highlighted department fields.');
+        const err = new Error(t('validation.fixDepartmentFields'));
         err.errors = validation.errors;
         throw err;
     }
@@ -92,12 +93,12 @@ export function updateDepartment(id, payload) {
     const departments = getAllDepartments();
     const index = departments.findIndex((d) => d.id === id);
     if (index === -1) {
-        throw new Error('Department not found.');
+        throw new Error(t('validation.departmentNotFound'));
     }
 
     const validation = validateDepartmentPayload(payload, id);
     if (!validation.valid) {
-        const err = new Error('Please fix the highlighted department fields.');
+        const err = new Error(t('validation.fixDepartmentFields'));
         err.errors = validation.errors;
         throw err;
     }
@@ -127,7 +128,7 @@ export function updateDepartment(id, payload) {
 
 export function assignEmployeesToDepartment(departmentId, employeeIds = []) {
     const dept = getDepartmentById(departmentId);
-    if (!dept) throw new Error('Target department not found.');
+    if (!dept) throw new Error(t('validation.targetDepartmentNotFound'));
 
     const idSet = new Set(employeeIds);
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
@@ -163,7 +164,7 @@ export function deleteDepartment(id, reassignToDepartmentId = null) {
     const departments = getAllDepartments();
     const target = departments.find((d) => d.id === id);
     if (!target) {
-        throw new Error('Department not found.');
+        throw new Error(t('validation.departmentNotFound'));
     }
 
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
@@ -171,7 +172,7 @@ export function deleteDepartment(id, reassignToDepartmentId = null) {
 
     if (members.length > 0) {
         if (!reassignToDepartmentId || reassignToDepartmentId === id) {
-            const err = new Error(`Cannot delete "${target.name}" while ${members.length} employee(s) remain assigned. Reassign them first.`);
+            const err = new Error(t('validation.departmentHasEmployees', { name: target.name, count: members.length }));
             err.code = 'DEPARTMENT_HAS_EMPLOYEES';
             err.memberCount = members.length;
             throw err;
@@ -179,7 +180,7 @@ export function deleteDepartment(id, reassignToDepartmentId = null) {
 
         const replacementDept = departments.find((d) => d.id === reassignToDepartmentId);
         if (!replacementDept) {
-            throw new Error('Replacement department not found.');
+            throw new Error(t('validation.invalidReassignDepartment'));
         }
 
         const nextEmployees = employees.map((e) => (

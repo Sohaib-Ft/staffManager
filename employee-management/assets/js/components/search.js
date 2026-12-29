@@ -1,26 +1,12 @@
+import { t } from '../i18n/index.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { icon } from '../utils/icons.js';
 
-const SEARCH_PLACEHOLDERS = {
-    dashboard: 'Rechercher un employé...',
-    employees: 'Rechercher un employé...',
-    departments: 'Rechercher un département...',
-    attendance: 'Rechercher un employé ou un statut...',
-    leaves: 'Rechercher une demande de congé...',
-    reports: 'Rechercher un rapport...',
-    settings: 'Rechercher un employé...',
-    'employee-dashboard': 'Rechercher mes congés ou présences...',
-    'employee-attendance': 'Rechercher par date, statut ou note...',
-    'employee-leaves': 'Rechercher par type ou statut de congé...',
-    'employee-reports': 'Rechercher un rapport personnel...',
-    'employee-settings': 'Rechercher dans mon espace...',
-};
-
 let activeSearchController = null;
 
-// Returns the search placeholder associated with the active administration view.
+// Returns the localized search placeholder associated with the active administration view.
 export function getSearchPlaceholder(view) {
-    return SEARCH_PLACEHOLDERS[view] || SEARCH_PLACEHOLDERS.employees;
+    return t(`navbar.search.${view}`, { defaultValue: t('navbar.search.employees') });
 }
 
 // Renders the shared topbar search field for the current view.
@@ -29,7 +15,7 @@ export function renderGlobalSearch({ view, value = '' }) {
 
     return `
         <div id="global-search" class="global-search" role="search">
-            <button type="button" id="global-search-toggle" class="global-search-toggle" aria-label="Ouvrir la recherche" aria-expanded="false">
+            <button type="button" id="global-search-toggle" class="global-search-toggle" aria-label="${escapeHtml(t('navbar.openSearch'))}" aria-expanded="false">
                 ${icon('search', 'h-4 w-4')}
             </button>
             <div class="global-search-field">
@@ -42,7 +28,7 @@ export function renderGlobalSearch({ view, value = '' }) {
                        aria-label="${escapeHtml(placeholder)}"
                        aria-keyshortcuts="/ Control+K"
                        autocomplete="off">
-                <button type="button" id="global-search-clear" class="global-search-clear" aria-label="Effacer la recherche" title="Effacer" hidden>×</button>
+                <button type="button" id="global-search-clear" class="global-search-clear" aria-label="${escapeHtml(t('navbar.clearSearch'))}" title="${escapeHtml(t('navbar.clear'))}" hidden>×</button>
             </div>
         </div>
     `;

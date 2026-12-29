@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+import { formatNumber } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { animateCounter, easeOutCubic, prefersReducedMotion } from '../utils/skeleton.js';
 
@@ -125,7 +127,7 @@ function animateHorizontalBarFills(container, duration = 1000) {
 /**
  * Renders a responsive SVG donut chart with legend.
  */
-export function renderDonutChart(container, items = [], { centerLabel = 'Total', emptyMessage = 'No data available', animate = false } = {}) {
+export function renderDonutChart(container, items = [], { centerLabel = t('common.total'), emptyMessage = t('common.noDataAvailable'), animate = false } = {}) {
     if (!container) return;
     const total = items.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
     if (total === 0) {
@@ -145,7 +147,7 @@ export function renderDonutChart(container, items = [], { centerLabel = 'Total',
             const pct = (val / total) * 100;
             const dash = (val / total) * circumference;
             const color = item.color || PALETTE[idx % PALETTE.length];
-            const tip = `<strong>${escapeHtml(item.label)}</strong><br>${val} (${pct.toFixed(1)}%)`;
+            const tip = `<strong>${escapeHtml(item.label)}</strong><br>${formatNumber(val)} (${pct.toFixed(1)}%)`;
             const circle = `
                 <circle
                     cx="75" cy="75" r="${radius}"
@@ -172,7 +174,7 @@ export function renderDonutChart(container, items = [], { centerLabel = 'Total',
                     ${segments.map((s) => s.circle).join('')}
                 </svg>
                 <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span class="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100" data-donut-total="${total}">${shouldAnimate ? '0' : total}</span>
+                    <span class="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100" data-donut-total="${total}">${shouldAnimate ? '0' : formatNumber(total)}</span>
                     <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(centerLabel)}</span>
                 </div>
             </div>
@@ -184,7 +186,7 @@ export function renderDonutChart(container, items = [], { centerLabel = 'Total',
                             <span class="truncate font-medium">${escapeHtml(s.label)}</span>
                         </span>
                         <span class="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">
-                            <strong class="font-semibold text-slate-900 dark:text-slate-100">${s.val}</strong> (${s.pct.toFixed(0)}%)
+                            <strong class="font-semibold text-slate-900 dark:text-slate-100">${formatNumber(s.val)}</strong> (${s.pct.toFixed(0)}%)
                         </span>
                     </li>
                 `).join('')}
@@ -203,7 +205,7 @@ export function renderDonutChart(container, items = [], { centerLabel = 'Total',
 /**
  * Renders a crisp vertical bar chart with gridlines and hover tooltips.
  */
-export function renderBarChart(container, items = [], { emptyMessage = 'No data available', valueSuffix = '', animate = false } = {}) {
+export function renderBarChart(container, items = [], { emptyMessage = t('common.noDataAvailable'), valueSuffix = '', animate = false } = {}) {
     if (!container) return;
     if (!items.length || items.every((i) => !i.value)) {
         container.innerHTML = emptyChartHtml(emptyMessage);
@@ -252,7 +254,7 @@ export function renderBarChart(container, items = [], { emptyMessage = 'No data 
 /**
  * Renders a smooth horizontal segmented progress bar list (great for leave / dept breakdowns).
  */
-export function renderHorizontalBars(container, items = [], { emptyMessage = 'No data available', unit = '', animate = false } = {}) {
+export function renderHorizontalBars(container, items = [], { emptyMessage = t('common.noDataAvailable'), unit = '', animate = false } = {}) {
     if (!container) return;
     const maxVal = Math.max(...items.map((i) => Number(i.value) || 0), 0);
     if (!items.length || maxVal === 0) {
@@ -272,7 +274,7 @@ export function renderHorizontalBars(container, items = [], { emptyMessage = 'No
                     <div>
                         <div class="mb-1 flex items-center justify-between text-xs">
                             <span class="font-medium text-slate-700 dark:text-slate-300">${escapeHtml(item.label)}</span>
-                            <span class="tabular-nums font-semibold text-slate-900 dark:text-slate-100">${val}${escapeHtml(unit)}</span>
+                            <span class="tabular-nums font-semibold text-slate-900 dark:text-slate-100">${formatNumber(val)}${escapeHtml(unit)}</span>
                         </div>
                         <div class="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                             <div class="h-full rounded-full" data-hbar-width="${widthPct}" style="width:${shouldAnimate ? 0 : widthPct}%; background-color:${color}"></div>

@@ -88,18 +88,25 @@ export function getDateRangeInclusive(startISO, endISO) {
     return dates;
 }
 
-/**
- * Calculates working hours as a decimal rounded to 2 places from HH:MM strings.
- */
-export function calculateWorkingHours(checkIn, checkOut) {
-    if (!checkIn || !checkOut) return 0;
+export function calculateWorkingMinutes(checkIn, checkOut) {
+    const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    if (typeof checkIn !== 'string' || typeof checkOut !== 'string'
+        || !timePattern.test(checkIn) || !timePattern.test(checkOut)) return null;
     const [inH, inM] = checkIn.split(':').map(Number);
     const [outH, outM] = checkOut.split(':').map(Number);
-    if ([inH, inM, outH, outM].some((n) => Number.isNaN(n))) return 0;
     const startMinutes = inH * 60 + inM;
     const endMinutes = outH * 60 + outM;
-    if (endMinutes <= startMinutes) return 0;
-    return Math.round(((endMinutes - startMinutes) / 60) * 100) / 100;
+    if (endMinutes < startMinutes) return null;
+    return endMinutes - startMinutes;
+}
+
+/**
+ * Calculates actual elapsed hours from HH:MM values as decimal hours.
+ * Invalid, incomplete, and reversed time ranges return zero; equal times are valid.
+ */
+export function calculateWorkingHours(checkIn, checkOut) {
+    const minutes = calculateWorkingMinutes(checkIn, checkOut);
+    return minutes === null ? 0 : Math.round((minutes / 60) * 10000) / 10000;
 }
 
 export function getInitials(firstName = '', lastName = '') {
