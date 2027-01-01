@@ -4,12 +4,12 @@ import { icon } from '../utils/icons.js';
 
 let activeSearchController = null;
 
-// Returns the localized search placeholder associated with the active administration view.
+// Retourne l'invite de recherche traduite pour la page active.
 export function getSearchPlaceholder(view) {
     return t(`navbar.search.${view}`, { defaultValue: t('navbar.search.employees') });
 }
 
-// Renders the shared topbar search field for the current view.
+// Construit le champ de recherche partagé de la barre supérieure.
 export function renderGlobalSearch({ view, value = '' }) {
     const placeholder = getSearchPlaceholder(view);
 
@@ -34,7 +34,7 @@ export function renderGlobalSearch({ view, value = '' }) {
     `;
 }
 
-// Updates the current URL query without discarding unrelated parameters.
+// Met à jour le paramètre de recherche de l'adresse sans supprimer les autres paramètres.
 function updateSearchUrl(value) {
     const url = new URL(window.location.href);
     const query = value.trim();
@@ -48,7 +48,7 @@ function updateSearchUrl(value) {
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
-// Mounts search input, keyboard, clear-button, and mobile-toggle behavior.
+// Relie le champ de recherche aux événements de saisie, de clavier et d'affichage mobile.
 export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
     activeSearchController?.cleanup();
 
@@ -64,12 +64,12 @@ export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
 
     let searchTimer = null;
 
-    // Updates whether the clear button is visible.
+    // Affiche le bouton d'effacement uniquement si le champ contient du texte.
     function syncClearButton() {
         clearButton.hidden = input.value.length === 0;
     }
 
-    // Applies a value immediately and optionally notifies the active view.
+    // Définit immédiatement le terme, met à jour l'adresse et notifie éventuellement la page.
     function setValue(value, { notify = true } = {}) {
         input.value = value;
         syncClearButton();
@@ -81,14 +81,14 @@ export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
         }
     }
 
-    // Delays view filtering until typing has paused.
+    // Transmet le terme courant à la page après la temporisation.
     function runDebouncedSearch() {
         if (typeof onSearch === 'function') {
             onSearch(input.value.trim());
         }
     }
 
-    // Synchronizes the URL and schedules live filtering for the current term.
+    // Synchronise l'adresse et programme le filtrage après la saisie.
     function handleInput() {
         syncClearButton();
         updateSearchUrl(input.value);
@@ -96,27 +96,27 @@ export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
         searchTimer = window.setTimeout(runDebouncedSearch, 250);
     }
 
-    // Focuses the input and opens its mobile presentation.
+    // Ouvre le champ mobile et lui donne le focus.
     function focusSearch() {
         wrapper.classList.add('is-open');
         toggleButton.setAttribute('aria-expanded', 'true');
         input.focus();
     }
 
-    // Closes the mobile presentation and returns focus to the page.
+    // Ferme le champ mobile et retire le focus du champ.
     function closeSearch() {
         wrapper.classList.remove('is-open');
         toggleButton.setAttribute('aria-expanded', 'false');
         input.blur();
     }
 
-    // Clears the search term and immediately refreshes the current view.
+    // Efface le terme puis actualise immédiatement la page courante.
     function handleClear() {
         setValue('');
         closeSearch();
     }
 
-    // Toggles the expanded search field on small screens.
+    // Ouvre ou ferme le champ de recherche sur petit écran.
     function handleToggle() {
         if (wrapper.classList.contains('is-open')) {
             closeSearch();
@@ -126,7 +126,7 @@ export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
         focusSearch();
     }
 
-    // Submits global searches when the current view does not filter locally.
+    // Envoie la recherche globale si la page ne filtre pas elle-même les résultats.
     function handleSubmit(event) {
         if (event.key !== 'Enter' || typeof onSubmit !== 'function') return;
 
@@ -137,7 +137,7 @@ export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
         onSubmit(query);
     }
 
-    // Handles search shortcuts and Escape without interrupting other text inputs.
+    // Gère les raccourcis de recherche et Échap sans perturber les autres champs texte.
     function handleGlobalKeydown(event) {
         const target = event.target;
         const isEditable = target instanceof HTMLElement
@@ -162,7 +162,7 @@ export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
         }
     }
 
-    // Removes listeners and pending work before the shared shell is redrawn.
+    // Retire les écouteurs et annule le délai avant de redessiner le cadre partagé.
     function cleanup() {
         window.clearTimeout(searchTimer);
         input.removeEventListener('input', handleInput);
@@ -182,7 +182,7 @@ export function mountGlobalSearch({ onSearch, onSubmit } = {}) {
     activeSearchController = { cleanup, setValue };
 }
 
-// Replaces the shared search value from a page-level reset control.
+// Remplace le terme partagé depuis le contrôle de réinitialisation d'une page.
 export function setGlobalSearchValue(value, options) {
     activeSearchController?.setValue(value, options);
 }

@@ -12,6 +12,7 @@ class AdminEmployeeAccountAndPasswordFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    // Vérifie que l'administrateur crée un compte employé avec un mot de passe temporaire sûr.
     public function test_admin_can_create_employee_account_with_secure_temporary_password(): void
     {
         $admin = User::query()->create([
@@ -59,6 +60,7 @@ class AdminEmployeeAccountAndPasswordFlowTest extends TestCase
             ->assertJsonMissingPath('user.password');
     }
 
+    // Vérifie que seuls les administrateurs peuvent créer des comptes employés.
     public function test_unauthenticated_and_non_admin_users_cannot_create_employee_accounts(): void
     {
         $this->postJson('/api/admin/employees/accounts', [
@@ -83,6 +85,7 @@ class AdminEmployeeAccountAndPasswordFlowTest extends TestCase
         ])->assertForbidden();
     }
 
+    // Vérifie que les adresses en double et les données invalides sont refusées.
     public function test_duplicate_email_and_invalid_input_are_rejected(): void
     {
         $admin = User::query()->create([
@@ -118,6 +121,7 @@ class AdminEmployeeAccountAndPasswordFlowTest extends TestCase
             ->assertJsonValidationErrors(['firstName', 'lastName', 'email']);
     }
 
+    // Vérifie que le premier accès impose un nouveau mot de passe avant d'ouvrir les routes protégées.
     public function test_first_login_enforces_password_change_on_backend_and_unlocks_access(): void
     {
         User::query()->create([

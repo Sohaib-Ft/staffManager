@@ -14,6 +14,7 @@ let pageContext = null;
 let hasAnimated = false;
 let searchQuery = new URLSearchParams(window.location.search).get('q')?.trim() || '';
 
+// Calcule les heures travaillées pour chacun des six derniers mois.
 function buildMonthlyAttendanceSeries(records) {
     const now = new Date();
     const locale = getIntlLocale();
@@ -24,8 +25,12 @@ function buildMonthlyAttendanceSeries(records) {
         const shortLabel = new Intl.DateTimeFormat(locale, { month: 'short' }).format(dt);
         const label = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(dt);
         const monthHours = records
-            .filter((r) => String(r.date || '').startsWith(key))
-            .reduce((sum, r) => sum + (Number(r.workingHours) || 0), 0);
+            .filter(
+                /* Garde les pointages enregistrés pendant le mois concerné. */
+                (r) => String(r.date || '').startsWith(key))
+            .reduce(
+                /* Additionne les heures travaillées durant ce mois. */
+                (sum, r) => sum + (Number(r.workingHours) || 0), 0);
 
         months.push({
             key,
@@ -38,6 +43,7 @@ function buildMonthlyAttendanceSeries(records) {
     return months;
 }
 
+// Construit une carte d'indicateur personnel avec une valeur éventuellement animée.
 function renderKpiCard({ label, value, subtext, iconName, accentClass, animate = false }) {
     const displayVal = typeof value === 'number' ? formatNumber(value) : String(value);
     return `
@@ -54,6 +60,7 @@ function renderKpiCard({ label, value, subtext, iconName, accentClass, animate =
     `;
 }
 
+// Affiche les indicateurs, graphiques et activités du tableau de bord employé.
 function renderDashboard() {
     const content = document.getElementById('page-content');
     if (!content || !pageContext) return;
@@ -70,10 +77,14 @@ function renderDashboard() {
 
     const q = normalizeSearchText(searchQuery);
     const visibleLeaves = q
-        ? ownLeaves.filter((l) => normalizeSearchText(`${l.id} ${l.leaveType} ${translateLeaveType(l.leaveType)} ${l.status} ${translateStatus(l.status)} ${l.startDate} ${l.reason}`).includes(q))
+        ? ownLeaves.filter(
+            /* Garde les congés dont les informations correspondent à la recherche. */
+            (l) => normalizeSearchText(`${l.id} ${l.leaveType} ${translateLeaveType(l.leaveType)} ${l.status} ${translateStatus(l.status)} ${l.startDate} ${l.reason}`).includes(q))
         : ownLeaves;
     const visibleActivities = q
-        ? ownActivities.filter((a) => normalizeSearchText(`${a.title} ${a.description} ${a.module}`).includes(q))
+        ? ownActivities.filter(
+            /* Garde les activités dont le titre, le détail ou le module correspond. */
+            (a) => normalizeSearchText(`${a.title} ${a.description} ${a.module}`).includes(q))
         : ownActivities;
 
     content.innerHTML = `
@@ -216,7 +227,9 @@ function renderDashboard() {
                     </div>
                     ${visibleLeaves.length ? `
                         <div class="divide-y divide-slate-100 dark:divide-slate-800">
-                            ${visibleLeaves.slice(0, 5).map((lv) => `
+                            ${visibleLeaves.slice(0, 5).map(
+                                /* Affiche une demande récente avec ses dates et son statut. */
+                                (lv) => `
                                 <div class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                     <div class="min-w-0">
                                         <p class="text-xs font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(translateLeaveType(lv.leaveType))} <span class="font-mono text-[11px] font-normal text-slate-400">(${escapeHtml(lv.id)})</span></p>
@@ -236,7 +249,9 @@ function renderDashboard() {
                     </div>
                     ${visibleActivities.length ? `
                         <div class="space-y-3">
-                            ${visibleActivities.slice(0, 6).map((act) => `
+                            ${visibleActivities.slice(0, 6).map(
+                                /* Affiche une activité récente avec son type et sa date. */
+                                (act) => `
                                 <div class="flex items-start gap-3 text-xs">
                                     <span class="mt-1 h-2 w-2 shrink-0 rounded-full ${
                                         act.type === 'success' ? 'bg-emerald-500'
@@ -261,7 +276,9 @@ function renderDashboard() {
     `;
 
     if (shouldAnimate) {
-        content.querySelectorAll('[data-kpi-counter]').forEach((el) => {
+        content.querySelectorAll('[data-kpi-counter]').forEach(
+            // Anime chaque compteur d'indicateur du tableau de bord.
+            (el) => {
             animateCounter(el, el.getAttribute('data-kpi-counter'), { duration: 900 });
         });
         hasAnimated = true;
@@ -300,11 +317,15 @@ initEmployeePage({
     activePage: 'dashboard',
     titleKey: 'nav.myDashboard',
     breadcrumbs: [{ labelKey: 'nav.dashboard' }],
-    onSearch: (val) => {
+    onSearch:
+        // Met à jour la recherche personnelle puis réaffiche le tableau de bord.
+        (val) => {
         searchQuery = val;
         renderDashboard();
     },
-    renderContent: (ctx) => {
+    renderContent:
+        // Mémorise le contexte employé puis affiche son tableau de bord.
+        (ctx) => {
         pageContext = ctx;
         renderDashboard();
     },

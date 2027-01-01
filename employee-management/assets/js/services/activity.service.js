@@ -3,11 +3,13 @@ import { generateUniqueId, readCollection, writeCollection } from '../utils/stor
 
 const MAX_ACTIVITIES = 100;
 
+// Retourne toutes les activités enregistrées triées de la plus récente à la plus ancienne.
 export function getAllActivities() {
     const items = readCollection(STORAGE_KEYS.ACTIVITIES);
     return items.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
 }
 
+// Filtre les activités qui concernent directement un employé donné.
 export function getEmployeeActivities(employee) {
     if (!employee || !employee.id) return [];
     const fullName = `${employee.firstName || ''} ${employee.lastName || ''}`.trim();
@@ -26,6 +28,7 @@ export function getEmployeeActivities(employee) {
     });
 }
 
+// Enregistre une nouvelle entrée d'activité horodatée en limitant le journal à cent entrées.
 export function logActivity({
     type = 'info',
     module = 'system',
@@ -50,6 +53,7 @@ export function logActivity({
     return entry;
 }
 
+// Vide complètement l'historique des activités enregistrées.
 export function clearActivities() {
     writeCollection(STORAGE_KEYS.ACTIVITIES, []);
 }

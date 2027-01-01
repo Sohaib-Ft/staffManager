@@ -14,6 +14,7 @@ export const REPORT_TYPES = [
     { id: 'leaves', label: 'Leave Report', description: 'Leave requests by status, type, and approved days taken.' },
 ];
 
+// Retourne les types de rapports administrateur avec leurs libellés et descriptions traduits.
 export function getReportTypes() {
     return REPORT_TYPES.map((type) => ({
         id: type.id,
@@ -22,6 +23,7 @@ export function getReportTypes() {
     }));
 }
 
+// Vérifie si une date ISO se situe dans l'intervalle début-fin demandé.
 function withinDateRange(dateStr, startDate, endDate) {
     if (!dateStr) return true;
     const d = String(dateStr).slice(0, 10);
@@ -30,6 +32,7 @@ function withinDateRange(dateStr, startDate, endDate) {
     return true;
 }
 
+// Agrège les indicateurs, graphiques et lignes du rapport administrateur sélectionné.
 export function generateReportData(reportType, filters = {}) {
     const { startDate = '', endDate = '', departmentId = '', employeeId = '' } = filters;
 
@@ -308,6 +311,7 @@ export function generateReportData(reportType, filters = {}) {
     };
 }
 
+// Exporte les colonnes et lignes d'un rapport généré au format CSV.
 export function exportReportToCsv(reportType, reportData) {
     toCsvAndDownload(
         `${reportType}-report-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -322,6 +326,7 @@ export const EMPLOYEE_REPORT_TYPES = [
     { id: 'monthly', label: 'Monthly Activity Report', description: 'Combined monthly summary of your working hours and leave requests.' },
 ];
 
+// Retourne les types de rapports personnels disponibles pour un employé avec textes traduits.
 export function getEmployeeReportTypes() {
     return EMPLOYEE_REPORT_TYPES.map((type) => ({
         id: type.id,
@@ -330,6 +335,7 @@ export function getEmployeeReportTypes() {
     }));
 }
 
+// Vérifie si une date correspond aux filtres de plage, de mois et d'année.
 function matchesPeriod(dateStr, { startDate = '', endDate = '', month = '', year = '' } = {}) {
     if (!dateStr) return false;
     const d = String(dateStr).slice(0, 10);
@@ -339,6 +345,7 @@ function matchesPeriod(dateStr, { startDate = '', endDate = '', month = '', year
     return true;
 }
 
+// Génère les données d'un rapport personnel limité aux présences et congés d'un seul employé.
 /**
  * Generates personal HR report data strictly scoped to the authenticated employeeId.
  * Never exposes company-wide payroll, salaries, or other employees' records.
@@ -460,6 +467,7 @@ export function generateEmployeeReportData(employeeId, reportType, filters = {})
     const filteredLeaves = ownLeaves.filter((l) => matchesPeriod(l.startDate, { startDate, endDate, month, year }));
     const monthBuckets = new Map();
 
+    // Crée au besoin l'objet agrégateur d'un mois pour le rapport d'activité mensuelle.
     const ensureBucket = (mKey) => {
         if (!monthBuckets.has(mKey)) {
             monthBuckets.set(mKey, {

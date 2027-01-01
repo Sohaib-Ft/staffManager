@@ -7,11 +7,7 @@ import { icon } from '../utils/icons.js';
 import { closeModal, openModal } from './modal.js';
 import { toastError, toastSuccess, toastWarning } from './notification.js';
 
-/**
- * Attempts to approve a leave request and synchronize attendance.
- * If existing Present/Late/Half-day attendance conflicts are detected, opens
- * an explicit resolution dialog so nothing is overwritten silently.
- */
+// Approuve un congé, synchronise les présences ou demande comment résoudre un conflit.
 export function approveLeaveWithConflictPrompt({
     leave,
     reviewNote = '',
@@ -45,6 +41,7 @@ export function approveLeaveWithConflictPrompt({
     }
 }
 
+// Affiche les pointages conflictuels et permet de choisir comment poursuivre l'approbation.
 function openLeaveConflictModal({ leave, conflicts, reviewNote, reviewerName, onSuccess }) {
     const employeeName = leave.employeeName || leave.employeeId;
 
@@ -77,7 +74,9 @@ function openLeaveConflictModal({ leave, conflicts, reviewNote, reviewerName, on
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
-                        ${conflicts.map((c) => {
+                        ${conflicts.map(
+                            // Présente la date, le statut et les heures de chaque pointage en conflit.
+                            (c) => {
                             const hours = getAttendanceWorkSummary(c);
                             return `
                                 <tr>
@@ -117,7 +116,10 @@ function openLeaveConflictModal({ leave, conflicts, reviewNote, reviewerName, on
         bodyHtml,
         footerHtml,
         closeOnBackdrop: false,
-        onMount: (root) => {
+        onMount:
+            // Relie les boutons de résolution aux actions sur les présences conflictuelles.
+            (root) => {
+            // Applique le choix de résolution puis affiche le résultat à l'utilisateur.
             const applyResolution = (conflictResolution) => {
                 try {
                     const result = approveLeaveAndSyncAttendance(leave.id, {
@@ -137,8 +139,12 @@ function openLeaveConflictModal({ leave, conflicts, reviewNote, reviewerName, on
                 }
             };
 
-            root.querySelector('#conflict-keep-btn')?.addEventListener('click', () => applyResolution('keep_existing'));
-            root.querySelector('#conflict-replace-btn')?.addEventListener('click', () => applyResolution('replace_with_leave'));
+            root.querySelector('#conflict-keep-btn')?.addEventListener('click',
+                // Conserve les pointages existants lors de l'approbation du congé.
+                () => applyResolution('keep_existing'));
+            root.querySelector('#conflict-replace-btn')?.addEventListener('click',
+                // Remplace les pointages existants par ceux du congé approuvé.
+                () => applyResolution('replace_with_leave'));
         },
     });
 }

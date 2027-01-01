@@ -6,11 +6,10 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    // Crée les tables des tâches, lots de tâches et tâches échouées.
     public function up(): void
     {
+        // Définit les tâches en attente d'exécution.
         Schema::create('jobs', function (Blueprint $table) {
             $table->id();
             $table->string('queue')->index();
@@ -21,6 +20,7 @@ return new class extends Migration
             $table->unsignedInteger('created_at');
         });
 
+        // Définit les informations de suivi des lots de tâches.
         Schema::create('job_batches', function (Blueprint $table) {
             $table->string('id')->primary();
             $table->string('name');
@@ -34,6 +34,7 @@ return new class extends Migration
             $table->integer('finished_at')->nullable();
         });
 
+        // Définit les informations conservées sur les tâches échouées.
         Schema::create('failed_jobs', function (Blueprint $table) {
             $table->id();
             $table->string('uuid')->unique();
@@ -47,9 +48,7 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
+    // Supprime les tables de gestion des tâches.
     public function down(): void
     {
         Schema::dropIfExists('jobs');

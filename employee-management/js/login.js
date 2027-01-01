@@ -144,10 +144,15 @@ if (new URLSearchParams(window.location.search).get('reset') === 'success') {
     showSuccess('Mot de passe réinitialisé. Vous pouvez vous connecter.');
 }
 
+// Soumet le formulaire de connexion lors de sa validation.
 loginForm.addEventListener('submit', handleLogin);
+// Efface les erreurs visuelles dès que l'adresse e-mail est modifiée.
 emailInput.addEventListener('input', clearError);
+// Efface les erreurs visuelles dès que le mot de passe est modifié.
 passwordInput.addEventListener('input', clearError);
+// Bascule la visibilité du mot de passe au clic sur le bouton dédié.
 passwordToggle.addEventListener('click', togglePassword);
+// Vérifie la session active au chargement et affiche une erreur si le serveur répond mal.
 redirectIfLoggedIn().catch((error) => {
     showError(error.message || 'Impossible de vérifier la session auprès du serveur.');
 });

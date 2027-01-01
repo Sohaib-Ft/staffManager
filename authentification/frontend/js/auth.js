@@ -5,6 +5,7 @@ const MAIN_APP_ORIGINS = new Set([window.location.origin, 'http://127.0.0.1:5501
 const MAIN_APP_URL = `${window.location.origin}/`;
 const CHANGE_PASSWORD_PATH = '/pages/change-password.html';
 
+// Supprime les anciennes données d'authentification stockées dans localStorage.
 export function clearSessionData() {
     try {
         localStorage.removeItem('staffmanager_token');
@@ -14,6 +15,7 @@ export function clearSessionData() {
     }
 }
 
+// Calcule l'URL de destination après connexion en tenant compte du changement de mot de passe.
 export function getPostLoginUrl(user = null) {
     const returnUrl = new URLSearchParams(window.location.search).get('return');
     let targetUrl = MAIN_APP_URL;
@@ -38,6 +40,7 @@ export function getPostLoginUrl(user = null) {
     return targetUrl;
 }
 
+// Récupère le profil de l'utilisateur actuellement connecté via l'API.
 export async function getCurrentUser() {
     clearSessionData();
 
@@ -50,7 +53,7 @@ export async function getCurrentUser() {
     return response.user;
 }
 
-// Authenticates through Laravel and keeps the session in its HttpOnly cookie.
+// Connecte l'utilisateur auprès de Laravel avec son e-mail et son mot de passe.
 export async function login(email, password) {
     const response = await apiFetch('/login', {
         method: 'POST',
@@ -64,7 +67,7 @@ export async function login(email, password) {
     return response.user;
 }
 
-// Requests a password reset for the supplied email address.
+// Envoie une demande de réinitialisation de mot de passe pour l'e-mail fourni.
 export async function forgotPassword(email) {
     const response = await apiFetch('/forgot-password', {
         method: 'POST',
@@ -74,7 +77,7 @@ export async function forgotPassword(email) {
     return response.message;
 }
 
-// Submits the reset token and new password to Laravel.
+// Soumet le jeton et le nouveau mot de passe pour finaliser la réinitialisation.
 export async function resetPassword(token, email, password, passwordConfirmation) {
     const response = await apiFetch('/reset-password', {
         method: 'POST',
@@ -89,7 +92,7 @@ export async function resetPassword(token, email, password, passwordConfirmation
     return response.message;
 }
 
-// Invalidates the Laravel session; no credential is stored in browser storage.
+// Ferme la session côté serveur puis redirige vers la page de connexion.
 export async function logout() {
     try {
         await apiFetch('/logout', { method: 'POST' });
@@ -102,6 +105,7 @@ export async function logout() {
     window.location.replace('login.html');
 }
 
+// Exige une session valide et redirige vers la connexion en cas d'erreur 401.
 export async function requireAuth() {
     try {
         return await getCurrentUser();
@@ -115,6 +119,7 @@ export async function requireAuth() {
     }
 }
 
+// Redirige automatiquement vers l'application si l'utilisateur est déjà connecté.
 export async function redirectIfLoggedIn() {
     try {
         const user = await getCurrentUser();

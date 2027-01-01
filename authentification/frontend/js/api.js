@@ -2,6 +2,7 @@ export const API_URL = 'http://127.0.0.1:8000/api';
 const CSRF_COOKIE_URL = 'http://127.0.0.1:8000/sanctum/csrf-cookie';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+// Lit et décode la valeur d'un cookie navigateur à partir de son nom.
 function getCookie(name) {
     const cookie = document.cookie
         .split('; ')
@@ -10,6 +11,7 @@ function getCookie(name) {
     return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
 }
 
+// Demande un cookie CSRF à Sanctum et retourne le jeton XSRF-TOKEN.
 async function getCsrfToken() {
     const response = await fetch(CSRF_COOKIE_URL, {
         credentials: 'include',
@@ -29,7 +31,7 @@ async function getCsrfToken() {
     return csrfToken;
 }
 
-// Sends JSON requests using the Laravel session cookie and CSRF protection.
+// Envoie une requête JSON à l'API Laravel avec cookies de session et jeton CSRF.
 export async function apiFetch(endpoint, options = {}) {
     const headers = new Headers(options.headers || {});
     headers.set('Accept', 'application/json');

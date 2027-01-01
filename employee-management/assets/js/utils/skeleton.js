@@ -8,6 +8,7 @@ const skeletonState = new WeakMap();
 const SKELETON_CARD = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900';
 const SKELETON_PANEL = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900';
 
+// Indique si l'utilisateur a activé la réduction des animations dans son système.
 // Returns whether the user prefers reduced motion.
 export function prefersReducedMotion() {
     return typeof window !== 'undefined'
@@ -15,11 +16,13 @@ export function prefersReducedMotion() {
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// Calcule une progression d'animation fluide qui ralentit en fin de course.
 // Eases an animation progress value with the cubic ease-out curve.
 export function easeOutCubic(progress) {
     return 1 - Math.pow(1 - progress, 3);
 }
 
+// Décompose une valeur affichée en cible numérique, préfixe, suffixe et décimales.
 // Parses a display value into its numeric target and preserved formatting pieces.
 function parseCounterTarget(value) {
     if (typeof value === 'number' && Number.isFinite(value)) {
@@ -51,6 +54,7 @@ function parseCounterTarget(value) {
     };
 }
 
+// Formate la valeur courante d'un compteur animé selon son style d'origine.
 // Formats a numeric counter value according to its original display format.
 function formatCounterValue(current, meta) {
     let formatted;
@@ -68,6 +72,7 @@ function formatCounterValue(current, meta) {
     return `${meta.prefix}${formatted}${meta.suffix}`;
 }
 
+// Anime progressivement le texte numérique d'un élément de zéro jusqu'à sa valeur finale.
 // Animates an element from zero to its final numeric, percentage, or grouped value.
 export function animateCounter(element, finalValue, options = {}) {
     if (!element) return undefined;
@@ -94,6 +99,7 @@ export function animateCounter(element, finalValue, options = {}) {
         decimals,
         useGrouping,
     };
+    // Met à jour le texte affiché de l'élément à partir de la valeur courante ou d'un formateur.
     const renderValue = (current) => {
         element.textContent = typeof format === 'function'
             ? format(current, meta)
@@ -108,6 +114,7 @@ export function animateCounter(element, finalValue, options = {}) {
     let frameId = null;
     const startTime = performance.now();
 
+    // Fait avancer l'animation du compteur à chaque image jusqu'à la fin de la durée.
     // Advances the counter on each animation frame until the duration ends.
     const step = (now) => {
         const progress = Math.min(1, (now - startTime) / duration);
@@ -121,11 +128,13 @@ export function animateCounter(element, finalValue, options = {}) {
 
     renderValue(0);
     frameId = requestAnimationFrame(step);
+    // Retourne une fonction permettant d'annuler l'animation en cours.
     return () => {
         if (frameId !== null) cancelAnimationFrame(frameId);
     };
 }
 
+// Génère le squelette HTML d'un en-tête de page avec titre et boutons factices.
 // Renders a skeleton header that mirrors the page title and action buttons.
 function renderSkeletonHeader({ actions = 2, actionWidths = [] } = {}) {
     const buttons = Array.from({ length: actions }, (_, index) => {
@@ -144,6 +153,7 @@ function renderSkeletonHeader({ actions = 2, actionWidths = [] } = {}) {
     `;
 }
 
+// Génère le squelette HTML d'une carte KPI.
 // Renders a skeleton KPI card with matching radius and spacing.
 function renderSkeletonKpiCard() {
     return `
@@ -158,6 +168,7 @@ function renderSkeletonKpiCard() {
     `;
 }
 
+// Génère le squelette HTML d'un tableau avec en-tête et lignes factices.
 // Renders a skeleton table with a header and repeated placeholder rows.
 function renderSkeletonTable({ rows = 7, withAvatar = false } = {}) {
     const headerCells = Array.from({ length: 5 }, (_, index) => (
@@ -187,6 +198,7 @@ function renderSkeletonTable({ rows = 7, withAvatar = false } = {}) {
     `;
 }
 
+// Génère le squelette HTML d'une carte graphique en anneau ou en barres.
 // Renders a chart card skeleton with a donut or bar placeholder.
 function renderSkeletonChartCard({ variant = 'donut' } = {}) {
     const body = variant === 'donut'
@@ -238,6 +250,7 @@ function renderSkeletonChartCard({ variant = 'donut' } = {}) {
     `;
 }
 
+// Génère le squelette HTML d'une carte contenant une liste d'éléments.
 // Renders a compact skeleton list card used by dashboard operational panels.
 function renderSkeletonListCard({ rows = 4 } = {}) {
     const rowHtml = Array.from({ length: rows }, () => `
@@ -264,6 +277,7 @@ function renderSkeletonListCard({ rows = 4 } = {}) {
     `;
 }
 
+// Génère le squelette HTML complet du tableau de bord administrateur.
 // Renders the dashboard skeleton with seven KPI cards, charts, and panels.
 function renderDashboardSkeleton() {
     return `
@@ -286,6 +300,7 @@ function renderDashboardSkeleton() {
     `;
 }
 
+// Génère le squelette HTML de la page de liste des employés.
 // Renders the employees skeleton with summary cards and a table.
 function renderEmployeesSkeleton() {
     return `
@@ -304,6 +319,7 @@ function renderEmployeesSkeleton() {
     `;
 }
 
+// Génère le squelette HTML de la fiche détaillée d'un employé.
 // Renders the employee profile skeleton with profile card, details, and tables.
 function renderEmployeeDetailsSkeleton() {
     return `
@@ -366,6 +382,7 @@ function renderEmployeeDetailsSkeleton() {
     `;
 }
 
+// Génère le squelette HTML de la page de gestion des présences.
 // Renders the attendance skeleton with KPI cards, filters, and table rows.
 function renderAttendanceSkeleton() {
     return `
@@ -389,6 +406,7 @@ function renderAttendanceSkeleton() {
     `;
 }
 
+// Génère le squelette HTML de la page de gestion des congés.
 // Renders the leaves skeleton with KPI cards, filter tabs, and request rows.
 function renderLeavesSkeleton() {
     return `
@@ -411,6 +429,7 @@ function renderLeavesSkeleton() {
     `;
 }
 
+// Génère le squelette HTML de la page des départements.
 // Renders the departments skeleton with summary cards, filters, and table rows.
 function renderDepartmentsSkeleton() {
     return `
@@ -427,6 +446,7 @@ function renderDepartmentsSkeleton() {
     `;
 }
 
+// Génère le squelette HTML de la page des rapports.
 // Renders the reports skeleton with filters, KPIs, charts, and table.
 function renderReportsSkeleton() {
     return `
@@ -464,6 +484,7 @@ function renderReportsSkeleton() {
     `;
 }
 
+// Génère le squelette HTML de la page des paramètres.
 // Renders the settings skeleton with stacked form section cards.
 function renderSettingsSkeleton() {
     const sections = Array.from({ length: 4 }, (_, index) => `
@@ -487,6 +508,7 @@ function renderSettingsSkeleton() {
     return `<div class="mx-auto max-w-4xl space-y-6">${sections}</div>`;
 }
 
+// Génère un squelette HTML simple pour l'espace employé.
 // Renders a compact skeleton for the employee portal profile card.
 function renderEmployeeSkeleton() {
     return `
@@ -499,6 +521,7 @@ function renderEmployeeSkeleton() {
     `;
 }
 
+// Génère un squelette centré pour les pages de redirection ou de vérification.
 // Renders a compact centered skeleton for redirect and standalone pages.
 function renderRedirectSkeleton() {
     return `
@@ -513,6 +536,7 @@ function renderRedirectSkeleton() {
     `;
 }
 
+// Génère un squelette générique par défaut pour les pages sans modèle spécifique.
 // Renders a fallback skeleton for views without a dedicated template.
 function renderGenericSkeleton() {
     return `
@@ -526,6 +550,7 @@ function renderGenericSkeleton() {
     `;
 }
 
+// Sélectionne et retourne le squelette HTML correspondant au type de vue demandé.
 // Returns the skeleton markup for the requested view type.
 function getSkeletonMarkup(type) {
     const renderers = {
@@ -546,6 +571,7 @@ function getSkeletonMarkup(type) {
     return renderer();
 }
 
+// Injecte un squelette de chargement dans un conteneur et mémorise son heure d'affichage.
 // Displays a shimmering skeleton matching the requested view in a container.
 export function showSkeleton(container, type = 'generic') {
     if (!container) return;
@@ -562,6 +588,7 @@ export function showSkeleton(container, type = 'generic') {
     `;
 }
 
+// Retire l'état de chargement et supprime le squelette affiché dans le conteneur.
 // Removes skeleton state and any remaining skeleton markup from a container.
 export function hideSkeleton(container) {
     if (!container) return;
@@ -571,6 +598,7 @@ export function hideSkeleton(container) {
     container.querySelector('[data-skeleton-root]')?.remove();
 }
 
+// Attend que le squelette soit resté visible pendant la durée minimale prévue.
 // Resolves once the skeleton has been visible for the minimum display time.
 export function waitForSkeleton(container) {
     if (!container) return Promise.resolve();
@@ -584,6 +612,7 @@ export function waitForSkeleton(container) {
     return new Promise((resolve) => window.setTimeout(resolve, remaining));
 }
 
+// Remplace le squelette par une carte d'erreur avec un bouton pour réessayer.
 // Replaces the skeleton with a discreet error card and a retry button.
 export function showSkeletonError(container, { message = t('errors.couldNotLoadView'), onRetry = null } = {}) {
     if (!container) return;
@@ -605,6 +634,7 @@ export function showSkeletonError(container, { message = t('errors.couldNotLoadV
         </div>
     `;
 
+    // Exécute le rappel de réessai lorsque l'utilisateur clique sur le bouton.
     container.querySelector('[data-skeleton-retry]')?.addEventListener('click', () => {
         if (typeof onRetry === 'function') onRetry();
     });

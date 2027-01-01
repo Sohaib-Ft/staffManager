@@ -4,6 +4,7 @@ import { escapeHtml, getInitials } from '../utils/helpers.js';
 import { icon } from '../utils/icons.js';
 import { readCollection } from '../utils/storage.js';
 
+// Construit la barre latérale adaptée au rôle, aux préférences et à la page active.
 export function renderSidebar({
     activePage = 'dashboard',
     portal = 'admin',
@@ -19,9 +20,13 @@ export function renderSidebar({
 
     const pendingLeavesCount = isEmployeePortal
         ? (employee
-            ? readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.employeeId === employee.id && l.status === 'Pending').length
+            ? readCollection(STORAGE_KEYS.LEAVES).filter(
+                // Compte les demandes en attente appartenant à cet employé.
+                (l) => l.employeeId === employee.id && l.status === 'Pending').length
             : 0)
-        : readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.status === 'Pending').length;
+        : readCollection(STORAGE_KEYS.LEAVES).filter(
+            // Compte toutes les demandes de congé encore en attente.
+            (l) => l.status === 'Pending').length;
 
     const employeeFullName = employee ? `${employee.firstName || ''} ${employee.lastName || ''}`.trim() : '';
     const displayName = isEmployeePortal
@@ -47,7 +52,9 @@ export function renderSidebar({
         ? `<img src="${escapeHtml(profilePhoto)}" alt="${escapeHtml(displayName)}" class="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700">`
         : `<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:ring-blue-800/60">${escapeHtml(getInitials(displayName))}</span>`;
 
-    const navLinksHtml = navItems.map((item) => {
+    const navLinksHtml = navItems.map(
+        // Construit un lien de navigation et son évenxtuel badge de demandes en attente.
+        (item) => {
         const isActive = item.id === activePage;
         const label = t(item.labelKey || `nav.${item.id}`, { defaultValue: item.label });
         const badge = item.id === 'leaves' && pendingLeavesCount > 0

@@ -2,6 +2,7 @@ import { API_BASE_URL, AUTH_SERVICE_URL } from '../config/config.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+// Lit et décode un cookie du navigateur à partir de son nom.
 function getCookie(name) {
     const cookie = document.cookie
         .split('; ')
@@ -10,6 +11,7 @@ function getCookie(name) {
     return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null;
 }
 
+// Récupère le jeton CSRF depuis Sanctum et lit le cookie XSRF-TOKEN.
 async function getCsrfToken() {
     const response = await fetch(`${AUTH_SERVICE_URL}/sanctum/csrf-cookie`, {
         credentials: 'include',
@@ -29,6 +31,7 @@ async function getCsrfToken() {
     return csrfToken;
 }
 
+// Exécute une requête API authentifiée par cookie et gère les erreurs réseau ou HTTP.
 export async function apiRequest(path, options = {}) {
     const endpoint = path.startsWith('/') ? path : `/${path}`;
     const method = (options.method || 'GET').toUpperCase();

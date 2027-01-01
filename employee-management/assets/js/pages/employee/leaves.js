@@ -31,10 +31,12 @@ const state = {
     pageSize: 10,
 };
 
+// Formate la durée d'un congé ou signale une période invalide.
 function formatDurationLabel(days) {
     return days > 0 ? t(days > 1 ? 'common.dayMany' : 'common.dayOne', { count: days }) : t('leaves.invalidRange');
 }
 
+// Affiche le formulaire de demande de congé pour l'employé connecté.
 function openSubmitLeaveModal(employee) {
     const today = getTodayISO();
 
@@ -43,7 +45,9 @@ function openSubmitLeaveModal(employee) {
             <div>
                 <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employeePortal.leaves.leaveType'))} <span class="text-rose-500">*</span></label>
                 <select name="leaveType" required class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                    ${LEAVE_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}">${escapeHtml(translateLeaveType(typeOpt))}</option>`).join('')}
+                    ${LEAVE_TYPES.map(
+                        /* Crée une option traduite pour chaque type de congé. */
+                        (typeOpt) => `<option value="${escapeHtml(typeOpt)}">${escapeHtml(translateLeaveType(typeOpt))}</option>`).join('')}
                 </select>
                 <p data-error-for="leaveType" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
             </div>
@@ -84,12 +88,15 @@ function openSubmitLeaveModal(employee) {
             <button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">${escapeHtml(t('common.cancel'))}</button>
             <button type="submit" form="emp-leave-form" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">${escapeHtml(t('employeePortal.leaves.submitRequest'))}</button>
         `,
-        onMount: (root) => {
+        onMount:
+            // Relie les dates à l'aperçu et à l'envoi du formulaire.
+            (root) => {
             const form = root.querySelector('#emp-leave-form');
             const startInput = root.querySelector('#emp-leave-start');
             const endInput = root.querySelector('#emp-leave-end');
             const preview = root.querySelector('#emp-leave-days-preview');
 
+            // Recalcule la durée affichée à partir des dates sélectionnées.
             const syncDays = () => {
                 const days = getDaysBetweenInclusive(startInput.value, endInput.value);
                 preview.textContent = formatDurationLabel(days);
@@ -97,7 +104,9 @@ function openSubmitLeaveModal(employee) {
             startInput?.addEventListener('input', syncDays);
             endInput?.addEventListener('input', syncDays);
 
-            form?.addEventListener('submit', (e) => {
+            form?.addEventListener('submit',
+                // Valide puis enregistre la demande de congé de l'employé.
+                (e) => {
                 e.preventDefault();
                 applyFormErrors(form, {});
                 const fd = new FormData(form);
@@ -132,6 +141,7 @@ function openSubmitLeaveModal(employee) {
     });
 }
 
+// Affiche les détails d'une demande de congé personnelle.
 function openLeaveViewModal(leave) {
     const bodyHtml = `
         <div class="space-y-4 text-xs">
@@ -181,11 +191,14 @@ function openLeaveViewModal(leave) {
     });
 }
 
+// Filtre et trie les demandes appartenant à l'employé.
 function getFilteredLeaves(employeeId) {
     const all = getEmployeeLeaves(employeeId);
     const q = normalizeSearchText(state.search);
 
-    const filtered = all.filter((lv) => {
+    const filtered = all.filter(
+        /* Garde les demandes correspondant à la recherche et aux filtres sélectionnés. */
+        (lv) => {
         if (q && !normalizeSearchText(`${lv.id} ${lv.leaveType} ${translateLeaveType(lv.leaveType)} ${lv.status} ${translateStatus(lv.status)} ${lv.reason} ${lv.startDate}`).includes(q)) return false;
         if (state.status && lv.status !== state.status) return false;
         if (state.leaveType && lv.leaveType !== state.leaveType) return false;
@@ -193,7 +206,9 @@ function getFilteredLeaves(employeeId) {
         return true;
     });
 
-    filtered.sort((a, b) => {
+    filtered.sort(
+        /* Compare deux demandes selon la colonne et le sens de tri choisis. */
+        (a, b) => {
         const key = state.sortKey;
         let valA = a[key] ?? '';
         let valB = b[key] ?? '';
@@ -209,6 +224,7 @@ function getFilteredLeaves(employeeId) {
     return { all, filtered };
 }
 
+// Affiche les statistiques, filtres et demandes de congé personnelles.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content || !pageContext) return;
@@ -267,7 +283,9 @@ function renderPage() {
             <section class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 dark:border-slate-800">
                     <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-                        ${['', ...LEAVE_STATUSES].map((st) => `
+                        ${['', ...LEAVE_STATUSES].map(
+                            /* Construit un onglet pour chaque statut et marque celui actif. */
+                            (st) => `
                             <button type="button" data-emp-leave-tab="${escapeHtml(st)}" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${state.status === st ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-400'}">
                                 ${escapeHtml(st ? translateStatus(st) : t('common.all'))}
                             </button>
@@ -277,7 +295,9 @@ function renderPage() {
                     <div class="flex flex-wrap items-center gap-2.5">
                         <select id="emp-leave-type-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             <option value="">${escapeHtml(t('employeePortal.leaves.allLeaveTypes'))}</option>
-                            ${LEAVE_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${state.leaveType === typeOpt ? 'selected' : ''}>${escapeHtml(translateLeaveType(typeOpt))}</option>`).join('')}
+                            ${LEAVE_TYPES.map(
+                                /* Crée une option de filtre pour chaque type de congé. */
+                                (typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${state.leaveType === typeOpt ? 'selected' : ''}>${escapeHtml(translateLeaveType(typeOpt))}</option>`).join('')}
                         </select>
 
                         <input id="emp-leave-date-filter" type="date" value="${escapeHtml(state.date)}" title="${escapeHtml(t('employeePortal.leaves.filterDateTitle'))}" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
@@ -296,10 +316,15 @@ function renderPage() {
     bindEvents(employee, all, filtered);
 }
 
+// Relie les formulaires, filtres, actions et contrôles de pagination des congés.
 function bindEvents(employee, all, filtered) {
-    document.getElementById('emp-add-leave-btn')?.addEventListener('click', () => openSubmitLeaveModal(employee));
+    document.getElementById('emp-add-leave-btn')?.addEventListener('click',
+        // Ouvre une nouvelle demande de congé pour l'employé.
+        () => openSubmitLeaveModal(employee));
 
-    document.getElementById('emp-export-leaves-btn')?.addEventListener('click', () => {
+    document.getElementById('emp-export-leaves-btn')?.addEventListener('click',
+        // Exporte les demandes filtrées de l'employé au format CSV.
+        () => {
         if (!filtered.length) {
             toastError(t('employeePortal.leaves.noExportToast'));
             return;
@@ -308,27 +333,37 @@ function bindEvents(employee, all, filtered) {
         toastSuccess(t('employeePortal.leaves.exportedToast', { count: filtered.length }));
     });
 
-    document.querySelectorAll('[data-emp-leave-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-emp-leave-tab]').forEach(
+        // Relie chaque onglet au filtre de statut correspondant.
+        (btn) => {
+        btn.addEventListener('click',
+            // Applique le statut choisi puis revient à la première page.
+            () => {
             state.status = btn.getAttribute('data-emp-leave-tab');
             state.page = 1;
             renderPage();
         });
     });
 
-    document.getElementById('emp-leave-type-filter')?.addEventListener('change', (e) => {
+    document.getElementById('emp-leave-type-filter')?.addEventListener('change',
+        // Applique le filtre de type de congé choisi.
+        (e) => {
         state.leaveType = e.target.value;
         state.page = 1;
         renderPage();
     });
 
-    document.getElementById('emp-leave-date-filter')?.addEventListener('change', (e) => {
+    document.getElementById('emp-leave-date-filter')?.addEventListener('change',
+        // Filtre les demandes qui couvrent la date choisie.
+        (e) => {
         state.date = e.target.value;
         state.page = 1;
         renderPage();
     });
 
-    document.getElementById('emp-leave-clear-filters')?.addEventListener('click', () => {
+    document.getElementById('emp-leave-clear-filters')?.addEventListener('click',
+        // Efface la recherche et tous les filtres de congé.
+        () => {
         state.search = '';
         state.status = '';
         state.leaveType = '';
@@ -350,54 +385,63 @@ function bindEvents(employee, all, filtered) {
                 key: 'id',
                 label: t('employeePortal.leaves.colRequestId'),
                 sortable: true,
-                render: (lv) => `<span class="font-mono text-xs text-slate-500 dark:text-slate-400">${escapeHtml(lv.id)}</span>`,
+                render: /* Affiche l'identifiant de la demande. */
+                    (lv) => `<span class="font-mono text-xs text-slate-500 dark:text-slate-400">${escapeHtml(lv.id)}</span>`,
             },
             {
                 key: 'leaveType',
                 label: t('employeePortal.leaves.colLeaveType'),
                 sortable: true,
-                render: (lv) => `<span class="text-xs font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(translateLeaveType(lv.leaveType))}</span>`,
+                render: /* Affiche le type de congé traduit. */
+                    (lv) => `<span class="text-xs font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(translateLeaveType(lv.leaveType))}</span>`,
             },
             {
                 key: 'startDate',
                 label: t('employeePortal.leaves.colStartDate'),
                 sortable: true,
-                render: (lv) => `<span class="tabular-nums text-xs">${formatDate(lv.startDate)}</span>`,
+                render: /* Formate la date de début du congé. */
+                    (lv) => `<span class="tabular-nums text-xs">${formatDate(lv.startDate)}</span>`,
             },
             {
                 key: 'endDate',
                 label: t('employeePortal.leaves.colEndDate'),
                 sortable: true,
-                render: (lv) => `<span class="tabular-nums text-xs">${formatDate(lv.endDate)}</span>`,
+                render: /* Formate la date de fin du congé. */
+                    (lv) => `<span class="tabular-nums text-xs">${formatDate(lv.endDate)}</span>`,
             },
             {
                 key: 'days',
                 label: t('employeePortal.leaves.colDays'),
                 sortable: true,
-                render: (lv) => `<span class="tabular-nums text-xs font-semibold">${escapeHtml(t('common.dayShort', { count: lv.days }))}</span>`,
+                render: /* Affiche la durée du congé en jours. */
+                    (lv) => `<span class="tabular-nums text-xs font-semibold">${escapeHtml(t('common.dayShort', { count: lv.days }))}</span>`,
             },
             {
                 key: 'requestDate',
                 label: t('employeePortal.leaves.colSubmitted'),
                 sortable: true,
-                render: (lv) => `<span class="tabular-nums text-xs text-slate-500 dark:text-slate-400">${formatDate(lv.requestDate)}</span>`,
+                render: /* Formate la date de dépôt de la demande. */
+                    (lv) => `<span class="tabular-nums text-xs text-slate-500 dark:text-slate-400">${formatDate(lv.requestDate)}</span>`,
             },
             {
                 key: 'status',
                 label: t('employeePortal.leaves.colStatus'),
                 sortable: true,
-                render: (lv) => renderStatusBadge(lv.status),
+                render: /* Affiche le statut de la demande sous forme de badge. */
+                    (lv) => renderStatusBadge(lv.status),
             },
             {
                 key: 'reviewNote',
                 label: t('employeePortal.leaves.colReviewNote'),
-                render: (lv) => `<span class="block max-w-[180px] truncate text-xs text-slate-500 dark:text-slate-400" title="${escapeHtml(lv.reviewNote || '')}">${escapeHtml(lv.reviewNote || '—')}</span>`,
+                render: /* Affiche la note de révision ou un tiret si elle est absente. */
+                    (lv) => `<span class="block max-w-[180px] truncate text-xs text-slate-500 dark:text-slate-400" title="${escapeHtml(lv.reviewNote || '')}">${escapeHtml(lv.reviewNote || '—')}</span>`,
             },
             {
                 key: 'actions',
                 label: t('employeePortal.leaves.colActions'),
                 align: 'right',
-                render: (lv) => `
+                render: /* Construit les boutons de consultation et d'annulation disponibles. */
+                    (lv) => `
                     <div class="inline-flex items-center justify-end gap-1">
                         <button type="button" data-emp-leave-view="${escapeHtml(lv.id)}" title="${escapeHtml(t('employeePortal.leaves.viewRequest'))}" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
                             ${icon('eye', 'h-4 w-4')}
@@ -417,7 +461,9 @@ function bindEvents(employee, all, filtered) {
         page: state.page,
         pageSize: state.pageSize,
         totalItems: filtered.length,
-        onSort: (key) => {
+        onSort:
+            // Change le sens du tri ou sélectionne une autre colonne.
+            (key) => {
             if (state.sortKey === key) {
                 state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
             } else {
@@ -426,11 +472,15 @@ function bindEvents(employee, all, filtered) {
             }
             renderPage();
         },
-        onPageChange: (next) => {
+        onPageChange:
+            // Affiche la page de demandes choisie.
+            (next) => {
             state.page = next;
             renderPage();
         },
-        onPageSizeChange: (nextSize) => {
+        onPageSizeChange:
+            // Applique la taille de page choisie et revient au début.
+            (nextSize) => {
             state.pageSize = nextSize;
             state.page = 1;
             renderPage();
@@ -444,17 +494,27 @@ function bindEvents(employee, all, filtered) {
         },
     });
 
-    const leaveMap = new Map(all.map((l) => [l.id, l]));
+    const leaveMap = new Map(all.map(
+        /* Associe chaque identifiant de demande à ses informations. */
+        (l) => [l.id, l]));
 
-    host?.querySelectorAll('[data-emp-leave-view]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    host?.querySelectorAll('[data-emp-leave-view]').forEach(
+        // Relie les boutons de consultation à la demande correspondante.
+        (btn) => {
+        btn.addEventListener('click',
+            // Ouvre les détails de la demande personnelle sélectionnée.
+            () => {
             const lv = leaveMap.get(btn.getAttribute('data-emp-leave-view'));
             if (lv) openLeaveViewModal(lv);
         });
     });
 
-    host?.querySelectorAll('[data-emp-leave-cancel]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+    host?.querySelectorAll('[data-emp-leave-cancel]').forEach(
+        // Relie les boutons d'annulation aux demandes encore en attente.
+        (btn) => {
+        btn.addEventListener('click',
+            // Demande confirmation puis annule le congé en attente sélectionné.
+            async () => {
             const id = btn.getAttribute('data-emp-leave-cancel');
             const lv = leaveMap.get(id);
             if (!lv) return;
@@ -488,12 +548,16 @@ initEmployeePage({
     activePage: 'leaves',
     titleKey: 'nav.myLeaves',
     breadcrumbs: [{ labelKey: 'nav.leaves' }],
-    onSearch: (val) => {
+    onSearch:
+        // Met à jour la recherche personnelle et réinitialise la pagination.
+        (val) => {
         state.search = val;
         state.page = 1;
         renderPage();
     },
-    renderContent: (ctx) => {
+    renderContent:
+        // Mémorise le contexte employé et ouvre éventuellement le formulaire de demande.
+        (ctx) => {
         pageContext = ctx;
         const params = new URLSearchParams(window.location.search);
         if (params.get('action') === 'new') {

@@ -12,16 +12,20 @@ import { formatCurrency, formatDate, formatHoursClock, formatWorkBalance, render
 import { escapeHtml, renderAvatar } from '../../utils/helpers.js';
 import { icon } from '../../utils/icons.js';
 
+// Lit l'identifiant de l'employé dans les paramètres de l'adresse.
 function getEmployeeIdFromUrl() {
     return new URLSearchParams(window.location.search).get('id') || '';
 }
 
+// Affiche le profil, les présences et les congés de l'employé sélectionné.
 function renderDetails() {
     const content = document.getElementById('page-content');
     if (!content) return;
 
     const id = getEmployeeIdFromUrl();
-    const employee = getEmployeesEnriched().find((e) => e.id === id);
+    const employee = getEmployeesEnriched().find(
+        /* Recherche le dossier correspondant à l'identifiant de l'adresse. */
+        (e) => e.id === id);
 
     if (!employee) {
         content.innerHTML = `
@@ -37,12 +41,22 @@ function renderDetails() {
         return;
     }
 
-    const attendanceRecords = getAttendanceEnriched().filter((a) => a.employeeId === employee.id);
-    const leaveRecords = getLeavesEnriched().filter((l) => l.employeeId === employee.id);
-    const totalHours = attendanceRecords.reduce((s, r) => s + (Number(r.workingHours) || 0), 0);
+    const attendanceRecords = getAttendanceEnriched().filter(
+        /* Garde uniquement les présences de l'employé consulté. */
+        (a) => a.employeeId === employee.id);
+    const leaveRecords = getLeavesEnriched().filter(
+        /* Garde uniquement les congés de l'employé consulté. */
+        (l) => l.employeeId === employee.id);
+    const totalHours = attendanceRecords.reduce(
+        /* Additionne les heures travaillées dans ses enregistrements de présence. */
+        (s, r) => s + (Number(r.workingHours) || 0), 0);
     const approvedLeaveDays = leaveRecords
-        .filter((l) => l.status === 'Approved')
-        .reduce((s, l) => s + (Number(l.days) || 0), 0);
+        .filter(
+            /* Ne conserve que les demandes de congé approuvées. */
+            (l) => l.status === 'Approved')
+        .reduce(
+            /* Additionne les jours de congé approuvés. */
+            (s, l) => s + (Number(l.days) || 0), 0);
 
     content.innerHTML = `
         <div class="space-y-6">
@@ -163,7 +177,9 @@ function renderDetails() {
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                    ${attendanceRecords.slice(0, 6).map((rec) => {
+                                    ${attendanceRecords.slice(0, 6).map(
+                                        /* Construit une ligne avec le bilan des heures d'une présence. */
+                                        (rec) => {
                                         const work = getAttendanceWorkSummary(rec);
                                         const balanceLabel = formatWorkBalance(work);
                                         const balanceClass = work.state === 'overtime'
@@ -197,7 +213,9 @@ function renderDetails() {
                             <a href="leaves.html" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('employees.details.viewLeaves'))}</a>
                         </div>
                         <div class="mt-3 space-y-2.5">
-                            ${leaveRecords.length ? leaveRecords.slice(0, 5).map((lv) => `
+                            ${leaveRecords.length ? leaveRecords.slice(0, 5).map(
+                                /* Affiche le type, les dates et le statut d'un congé récent. */
+                                (lv) => `
                                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
                                     <div>
                                         <p class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(translateLeaveType(lv.leaveType))} · ${escapeHtml(t(lv.days > 1 ? 'common.dayMany' : 'common.dayOne', { count: lv.days }))}</p>
@@ -213,11 +231,17 @@ function renderDetails() {
         </div>
     `;
 
-    document.getElementById('detail-edit-btn')?.addEventListener('click', () => {
-        openEmployeeModal({ employee, onSaved: () => renderDetails() });
+    document.getElementById('detail-edit-btn')?.addEventListener('click',
+        // Ouvre la fiche en modification et la réaffiche après sauvegarde.
+        () => {
+        openEmployeeModal({ employee, onSaved:
+            // Recharge les informations après la modification du profil.
+            () => renderDetails() });
     });
 
-    document.getElementById('link-auth-account-btn')?.addEventListener('click', async (event) => {
+    document.getElementById('link-auth-account-btn')?.addEventListener('click',
+        // Crée un compte Laravel pour l'employé puis le lie à sa fiche locale.
+        async (event) => {
         const btn = event.currentTarget;
         btn.disabled = true;
         btn.textContent = t('employees.modal.creatingAccount');
@@ -245,7 +269,9 @@ function renderDetails() {
         }
     });
 
-    document.getElementById('detail-delete-btn')?.addEventListener('click', async () => {
+    document.getElementById('detail-delete-btn')?.addEventListener('click',
+        // Demande confirmation avant de supprimer l'employé et de revenir à l'annuaire.
+        async () => {
         const confirmed = await confirmDialog({
             title: t('employees.deleteConfirmTitle'),
             message: t('employees.details.deleteConfirmMsg', { name: employee.fullName, id: employee.id }),

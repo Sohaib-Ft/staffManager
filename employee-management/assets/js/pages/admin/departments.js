@@ -26,6 +26,7 @@ const state = {
     pageSize: 10,
 };
 
+// Affiche le formulaire de création ou de modification d'un département.
 function openDepartmentModal(department = null) {
     const isEdit = Boolean(department);
     const employees = getAllEmployees();
@@ -53,7 +54,9 @@ function openDepartmentModal(department = null) {
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('departments.manager'))}</label>
                     <select name="managerId" class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
                         <option value="">${escapeHtml(t('common.unassigned'))}</option>
-                        ${employees.map((e) => `<option value="${escapeHtml(e.id)}" ${data.managerId === e.id ? 'selected' : ''}>${escapeHtml(`${e.firstName} ${e.lastName}`)} (${escapeHtml(e.jobTitle)})</option>`).join('')}
+                        ${employees.map(
+                            /* Crée une option de responsable pour chaque employé. */
+                            (e) => `<option value="${escapeHtml(e.id)}" ${data.managerId === e.id ? 'selected' : ''}>${escapeHtml(`${e.firstName} ${e.lastName}`)} (${escapeHtml(e.jobTitle)})</option>`).join('')}
                     </select>
                 </div>
                 <div>
@@ -83,9 +86,13 @@ function openDepartmentModal(department = null) {
         size: 'md',
         bodyHtml,
         footerHtml,
-        onMount: (root) => {
+        onMount:
+            // Relie le formulaire à la sauvegarde du département.
+            (root) => {
             const form = root.querySelector('#department-form');
-            form?.addEventListener('submit', (e) => {
+            form?.addEventListener('submit',
+                // Valide les champs puis crée ou met à jour le département.
+                (e) => {
                 e.preventDefault();
                 const fd = new FormData(form);
                 const payload = {
@@ -110,10 +117,15 @@ function openDepartmentModal(department = null) {
     });
 }
 
+// Affiche les membres du département et permet d'y affecter d'autres employés.
 function openDepartmentDetailsModal(dept) {
     const allEmployees = getEmployeesEnriched();
-    const members = allEmployees.filter((e) => e.departmentId === dept.id);
-    const otherEmployees = allEmployees.filter((e) => e.departmentId !== dept.id);
+    const members = allEmployees.filter(
+        /* Garde les employés appartenant à ce département. */
+        (e) => e.departmentId === dept.id);
+    const otherEmployees = allEmployees.filter(
+        /* Garde les employés qui peuvent être affectés à ce département. */
+        (e) => e.departmentId !== dept.id);
     const managerLabel = dept.managerName === 'Unassigned' ? t('common.unassigned') : dept.managerName;
 
     const bodyHtml = `
@@ -136,7 +148,9 @@ function openDepartmentDetailsModal(dept) {
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">${escapeHtml(t('departments.membersHeading', { count: members.length }))}</h3>
                 ${members.length ? `
                     <div class="mt-2.5 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                        ${members.map((m) => `
+                        ${members.map(
+                            /* Présente un membre avec son profil et son statut. */
+                            (m) => `
                             <div class="flex items-center justify-between gap-3 px-3.5 py-2.5">
                                 <a href="employee-details.html?id=${encodeURIComponent(m.id)}" class="flex min-w-0 items-center gap-3 hover:opacity-80">
                                     ${renderAvatar(m, 'h-8 w-8 text-xs')}
@@ -157,7 +171,9 @@ function openDepartmentDetailsModal(dept) {
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">${escapeHtml(t('departments.assignHeading', { name: dept.name }))}</label>
                     <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('departments.assignHint'))}</p>
                     <div class="mt-2.5 max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-2.5 dark:border-slate-700">
-                        ${otherEmployees.map((emp) => `
+                        ${otherEmployees.map(
+                            /* Présente un employé qui peut être affecté au département. */
+                            (emp) => `
                             <label class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800">
                                 <span class="flex items-center gap-2">
                                     <input type="checkbox" name="employeeIds" value="${escapeHtml(emp.id)}" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
@@ -181,11 +197,17 @@ function openDepartmentDetailsModal(dept) {
         size: 'lg',
         bodyHtml,
         footerHtml: `<button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">${escapeHtml(t('common.close'))}</button>`,
-        onMount: (root) => {
+        onMount:
+            // Relie le formulaire d'affectation à la sélection des employés.
+            (root) => {
             const form = root.querySelector('#assign-emp-form');
-            form?.addEventListener('submit', (e) => {
+            form?.addEventListener('submit',
+                // Affecte les employés sélectionnés et actualise la page.
+                (e) => {
                 e.preventDefault();
-                const selected = Array.from(form.querySelectorAll('input[name="employeeIds"]:checked')).map((el) => el.value);
+                const selected = Array.from(form.querySelectorAll('input[name="employeeIds"]:checked')).map(
+                    /* Récupère l'identifiant de chaque employé sélectionné. */
+                    (el) => el.value);
                 if (!selected.length) {
                     toastError(t('departments.selectAtLeastOne'));
                     return;
@@ -199,9 +221,12 @@ function openDepartmentDetailsModal(dept) {
     });
 }
 
+// Supprime un département vide ou demande de réaffecter ses employés avant suppression.
 async function handleDeleteDepartment(dept) {
     const allDepts = getAllDepartments();
-    const otherDepts = allDepts.filter((d) => d.id !== dept.id);
+    const otherDepts = allDepts.filter(
+        /* Trouve les départements de destination possibles. */
+        (d) => d.id !== dept.id);
 
     if (dept.employeeCount === 0) {
         const confirmed = await confirmDialog({
@@ -239,7 +264,9 @@ async function handleDeleteDepartment(dept) {
                 <div>
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('departments.reassignTo'))} <span class="text-rose-500">*</span></label>
                     <select name="reassignTo" required class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                        ${otherDepts.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('')}
+                                        ${otherDepts.map(
+                                            /* Crée une option de réaffectation pour chaque autre département. */
+                                            (d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('')}
                     </select>
                 </div>
             </form>
@@ -248,8 +275,12 @@ async function handleDeleteDepartment(dept) {
             <button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">${escapeHtml(t('common.cancel'))}</button>
             <button type="submit" form="reassign-delete-form" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700">${escapeHtml(t('departments.reassignBtn'))}</button>
         `,
-        onMount: (root) => {
-            root.querySelector('#reassign-delete-form')?.addEventListener('submit', (e) => {
+        onMount:
+            // Relie le formulaire à la réaffectation et à la suppression du département.
+            (root) => {
+            root.querySelector('#reassign-delete-form')?.addEventListener('submit',
+                // Déplace les employés vers le département choisi puis supprime l'ancien.
+                (e) => {
                 e.preventDefault();
                 const targetDeptId = new FormData(e.target).get('reassignTo');
                 try {
@@ -265,20 +296,24 @@ async function handleDeleteDepartment(dept) {
     });
 }
 
-// Renders department statistics, filters, and the department table.
+// Affiche les statistiques, filtres et tableau des départements.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content) return;
 
     const allDepts = getDepartmentsWithCounts();
     const q = normalizeSearchText(state.search);
-    const filtered = allDepts.filter((d) => {
+    const filtered = allDepts.filter(
+        /* Retient les départements correspondant à la recherche et au statut choisi. */
+        (d) => {
         if (q && !normalizeSearchText(`${d.name} ${d.managerName}`).includes(q)) return false;
         if (state.status && d.status !== state.status) return false;
         return true;
     });
 
-    filtered.sort((a, b) => {
+    filtered.sort(
+        /* Compare deux départements selon la colonne et le sens de tri choisis. */
+        (a, b) => {
         const key = state.sortKey;
         if (key === 'employeeCount') {
             const valA = Number(a.employeeCount) || 0;
@@ -291,8 +326,12 @@ function renderPage() {
         return state.sortDir === 'asc' ? cmp : -cmp;
     });
 
-    const totalAssigned = allDepts.reduce((s, d) => s + d.employeeCount, 0);
-    const activeDepts = allDepts.filter((d) => d.status === 'Active').length;
+    const totalAssigned = allDepts.reduce(
+        /* Additionne les effectifs de tous les départements. */
+        (s, d) => s + d.employeeCount, 0);
+    const activeDepts = allDepts.filter(
+        /* Compte les départements au statut actif. */
+        (d) => d.status === 'Active').length;
 
     content.innerHTML = `
         <div class="space-y-6">
@@ -350,13 +389,15 @@ function renderPage() {
                 key: 'id',
                 label: t('departments.colId'),
                 sortable: true,
-                render: (dept) => `<span class="font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(dept.id)}</span>`,
+                render: /* Affiche l'identifiant du département en police monospace. */
+                    (dept) => `<span class="font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(dept.id)}</span>`,
             },
             {
                 key: 'name',
                 label: t('departments.colDepartment'),
                 sortable: true,
-                render: (dept) => `
+                render: /* Affiche le nom et la description du département. */
+                    (dept) => `
                     <div class="flex items-center gap-3">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
                             ${icon('building-2', 'h-4 w-4')}
@@ -372,13 +413,15 @@ function renderPage() {
                 key: 'managerName',
                 label: t('departments.colManager'),
                 sortable: true,
-                render: (dept) => `<span class="text-xs font-medium text-slate-800 dark:text-slate-200">${escapeHtml(dept.managerName === 'Unassigned' ? t('common.unassigned') : dept.managerName)}</span>`,
+                render: /* Affiche le responsable ou le libellé « non assigné ». */
+                    (dept) => `<span class="text-xs font-medium text-slate-800 dark:text-slate-200">${escapeHtml(dept.managerName === 'Unassigned' ? t('common.unassigned') : dept.managerName)}</span>`,
             },
             {
                 key: 'employeeCount',
                 label: t('departments.colMembers'),
                 sortable: true,
-                render: (dept) => `
+                render: /* Affiche l'effectif total et le nombre de membres actifs. */
+                    (dept) => `
                     <span class="tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100">${formatNumber(dept.employeeCount)}</span>
                     <span class="block text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('departments.activeCount', { count: dept.activeEmployeeCount }))}</span>
                 `,
@@ -387,19 +430,22 @@ function renderPage() {
                 key: 'createdAt',
                 label: t('departments.colCreated'),
                 sortable: true,
-                render: (dept) => `<span class="tabular-nums text-xs text-slate-500 dark:text-slate-400">${formatDate(dept.createdAt)}</span>`,
+                render: /* Formate la date de création du département. */
+                    (dept) => `<span class="tabular-nums text-xs text-slate-500 dark:text-slate-400">${formatDate(dept.createdAt)}</span>`,
             },
             {
                 key: 'status',
                 label: t('departments.colStatus'),
                 sortable: true,
-                render: (dept) => renderStatusBadge(dept.status),
+                render: /* Affiche le statut du département sous forme de badge. */
+                    (dept) => renderStatusBadge(dept.status),
             },
             {
                 key: 'actions',
                 label: t('departments.colActions'),
                 align: 'right',
-                render: (dept) => `
+                render: /* Construit les boutons de consultation, de modification et de suppression. */
+                    (dept) => `
                     <div class="inline-flex items-center justify-end gap-1">
                         <button type="button" data-dept-view="${escapeHtml(dept.id)}" title="${escapeHtml(t('departments.membersAndAssign'))}" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/50 dark:hover:text-blue-400">
                             ${icon('users', 'h-4 w-4')}
@@ -420,7 +466,9 @@ function renderPage() {
         page: state.page,
         pageSize: state.pageSize,
         totalItems: filtered.length,
-        onSort: (key) => {
+        onSort:
+            // Change le sens du tri ou sélectionne une autre colonne.
+            (key) => {
             if (state.sortKey === key) {
                 state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
             } else {
@@ -430,11 +478,15 @@ function renderPage() {
             state.page = 1;
             renderPage();
         },
-        onPageChange: (nextPage) => {
+        onPageChange:
+            // Enregistre la nouvelle page et actualise le tableau.
+            (nextPage) => {
             state.page = nextPage;
             renderPage();
         },
-        onPageSizeChange: (nextSize) => {
+        onPageSizeChange:
+            // Applique la taille de page choisie et revient au début.
+            (nextSize) => {
             state.pageSize = nextSize;
             state.page = 1;
             renderPage();
@@ -450,39 +502,57 @@ function renderPage() {
         },
     });
 
-    document.getElementById('add-dept-btn')?.addEventListener('click', () => openDepartmentModal());
+    document.getElementById('add-dept-btn')?.addEventListener('click',
+        // Ouvre le formulaire de création d'un département.
+        () => openDepartmentModal());
 
-    document.getElementById('dept-status-filter')?.addEventListener('change', (e) => {
+    document.getElementById('dept-status-filter')?.addEventListener('change',
+        // Applique le statut choisi puis réinitialise la pagination.
+        (e) => {
         state.status = e.target.value;
         state.page = 1;
         renderPage();
     });
 
-    const deptMap = new Map(allDepts.map((d) => [d.id, d]));
+    const deptMap = new Map(allDepts.map(
+        /* Associe chaque identifiant de département à ses données. */
+        (d) => [d.id, d]));
 
-    host?.querySelectorAll('[data-dept-view]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    host?.querySelectorAll('[data-dept-view]').forEach(
+        // Relie les boutons de consultation aux départements concernés.
+        (btn) => {
+        btn.addEventListener('click',
+            // Ouvre les détails du département sélectionné.
+            () => {
             const dept = deptMap.get(btn.getAttribute('data-dept-view'));
             if (dept) openDepartmentDetailsModal(dept);
         });
     });
 
-    host?.querySelectorAll('[data-dept-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    host?.querySelectorAll('[data-dept-edit]').forEach(
+        // Relie les boutons de modification aux départements concernés.
+        (btn) => {
+        btn.addEventListener('click',
+            // Ouvre le formulaire du département sélectionné.
+            () => {
             const dept = deptMap.get(btn.getAttribute('data-dept-edit'));
             if (dept) openDepartmentModal(dept);
         });
     });
 
-    host?.querySelectorAll('[data-dept-delete]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    host?.querySelectorAll('[data-dept-delete]').forEach(
+        // Relie les boutons de suppression aux départements concernés.
+        (btn) => {
+        btn.addEventListener('click',
+            // Lance la suppression ou la réaffectation du département sélectionné.
+            () => {
             const dept = deptMap.get(btn.getAttribute('data-dept-delete'));
             if (dept) handleDeleteDepartment(dept);
         });
     });
 }
 
-// Applies a topbar search to departments by name and manager.
+// Filtre les départements selon leur nom ou le nom de leur responsable.
 function handleGlobalSearch(value) {
     state.search = value;
     state.page = 1;

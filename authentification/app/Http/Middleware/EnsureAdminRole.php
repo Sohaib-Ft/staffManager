@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAdminRole
 {
+    // Autorise la requête uniquement si l'utilisateur connecté est administrateur.
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();

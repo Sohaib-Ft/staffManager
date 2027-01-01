@@ -9,10 +9,12 @@ import { logActivity } from './activity.service.js';
 export const ATTENDANCE_STATUSES = ['Present', 'Absent', 'Late', 'Half-day', 'On Leave'];
 export const DAILY_WORKING_HOURS = 8;
 
+// Indique si un statut de présence correspond à une journée non travaillée.
 function isNonWorkingStatus(status) {
     return status === 'Absent' || status === 'On Leave';
 }
 
+// Calcule les heures travaillées et l'écart par rapport à la journée standard pour un pointage.
 export function getAttendanceWorkSummary(record) {
     if (!record || isNonWorkingStatus(record.status)) {
         return { state: 'not-working', workingHours: null, difference: null };
@@ -32,6 +34,7 @@ export function getAttendanceWorkSummary(record) {
     };
 }
 
+// Additionne le total et la moyenne d'heures travaillées sur une liste de pointages.
 export function getWorkingHoursMetrics(records = []) {
     let totalHours = 0;
     let completedDays = 0;
@@ -51,6 +54,7 @@ export function getWorkingHoursMetrics(records = []) {
     };
 }
 
+// Retourne les congés approuvés qui couvrent une date donnée.
 export function getApprovedLeavesForDate(date) {
     if (!isValidISODate(date)) return [];
     return readCollection(STORAGE_KEYS.LEAVES).filter((lv) => (
@@ -58,6 +62,7 @@ export function getApprovedLeavesForDate(date) {
     ));
 }
 
+// Indexe les congés approuvés par identifiant d'employé pour une date donnée.
 export function getApprovedLeaveMapForDate(date) {
     const map = new Map();
     for (const lv of getApprovedLeavesForDate(date)) {
@@ -71,6 +76,7 @@ export function getApprovedLeaveMapForDate(date) {
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+// Vérifie qu'une chaîne représente une date calendaire réelle au format AAAA-MM-JJ.
 export function isValidISODate(dateStr) {
     if (typeof dateStr !== 'string' || !ISO_DATE_REGEX.test(dateStr)) return false;
     const [y, m, d] = dateStr.split('-').map(Number);
@@ -82,25 +88,30 @@ export function isValidISODate(dateStr) {
     );
 }
 
+// Vérifie qu'une chaîne représente une heure valide sur 24 heures au format HH:MM.
 export function isValidTimeHHMM(timeStr) {
     return typeof timeStr === 'string' && TIME_HHMM_REGEX.test(timeStr.trim());
 }
 
+// Extrait la date d'embauche valide d'un employé au format ISO ou renvoie vide.
 export function getEmployeeHireDate(employee) {
     const value = employee?.hireDate;
     return isValidISODate(value) ? String(value).slice(0, 10) : '';
 }
 
+// Extrait la date de fin de contrat valide d'un employé si elle existe.
 function getEmployeeEndDate(employee) {
     // Support optional end-date fields defensively; current data model has no end date.
     const value = employee?.endDate ?? employee?.employmentEndDate ?? employee?.terminationDate ?? '';
     return isValidISODate(value) ? String(value).slice(0, 10) : '';
 }
 
+// Indique si un employé a le statut actif requis pour le suivi des présences.
 function isEmployeeActiveForAttendance(employee) {
     return employee?.status === 'Active';
 }
 
+// Vérifie si un employé actif était bien en poste à une date donnée.
 function isEmployeeEligibleOnDate(employee, date) {
     if (!employee || !isValidISODate(date)) return false;
     if (!isEmployeeActiveForAttendance(employee)) return false;
@@ -115,6 +126,7 @@ function isEmployeeEligibleOnDate(employee, date) {
     return true;
 }
 
+// Vérifie que la date d'un pointage appartient à la période d'emploi de l'employé.
 function isAttendanceRecordEligible(record, employee) {
     if (!record || !employee || !isValidISODate(record.date)) return false;
     const hireDate = getEmployeeHireDate(employee);
@@ -124,16 +136,19 @@ function isAttendanceRecordEligible(record, employee) {
     return true;
 }
 
+// Retourne tous les employés actifs éligibles au pointage pour une date donnée.
 export function getEligibleEmployeesForDate(date) {
     if (!isValidISODate(date)) return [];
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
     return employees.filter((emp) => isEmployeeEligibleOnDate(emp, date));
 }
 
+// Retourne la liste brute de tous les enregistrements de présence stockés.
 export function getAllAttendance() {
     return readCollection(STORAGE_KEYS.ATTENDANCE);
 }
 
+// Retourne les pointages dédupliqués par employé et date, enrichis avec le nom et le département.
 export function getAttendanceEnriched() {
     const records = getAllAttendance();
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
@@ -173,6 +188,7 @@ export function getAttendanceEnriched() {
     return enriched;
 }
 
+// Crée sans doublon les présences manquantes du jour (En congé ou Absent par défaut).
 /**
  * Idempotently initializes missing daily attendance records for `date`.
  * Priority: Approved Leave (`On Leave`) > Default `Absent`.
@@ -305,6 +321,7 @@ export function initializeDailyAttendance(date = getTodayISO()) {
     };
 }
 
+// Reporte tous les congés approuvés dans les présences sans écraser les pointages existants.
 /**
  * Ensures all Approved leaves in `ems_leaves` are reflected as `On Leave` in `ems_attendance`
  * for every covered date without ever overwriting Present, Late, Half-day, or conflicting records.
@@ -423,6 +440,7 @@ export function syncAllApprovedLeavesToAttendance({ employeeId = null } = {}) {
     return { createdCount: created.length, upgradedCount };
 }
 
+// Retourne les pointages enrichis et triés pour une date précise.
 /**
  * Returns enriched daily attendance rows for `date`, filtered to eligible employees
  * (plus any historical record on `date` for employees that still exist in ems_employees).
@@ -463,6 +481,7 @@ export function getDailyAttendanceRecords(date = getTodayISO()) {
     return rows.sort((a, b) => String(a.employeeId).localeCompare(String(b.employeeId), undefined, { numeric: true }));
 }
 
+// Filtre les pointages dont la date reste comprise dans la période d'emploi de chaque salarié.
 /**
  * Returns attendance records that are within the employee's employment period.
  * Records before hire date (or after end date, if present) are excluded from
@@ -478,6 +497,7 @@ export function getEligibleAttendanceRecords(records = getAllAttendance(), emplo
     });
 }
 
+// Retourne les pointages dont la date se situe en dehors de la période d'emploi.
 export function getIneligibleAttendanceRecords(records = getAllAttendance(), employees = readCollection(STORAGE_KEYS.EMPLOYEES)) {
     const empMap = new Map((Array.isArray(employees) ? employees : []).map((e) => [e.id, e]));
     return (Array.isArray(records) ? records : []).filter((rec) => {
@@ -488,6 +508,7 @@ export function getIneligibleAttendanceRecords(records = getAllAttendance(), emp
     });
 }
 
+// Archive dans une clé de sauvegarde les pointages hors période d'emploi avant de les retirer.
 /**
  * Safely archives attendance records that fall outside an employee's employment period.
  * Does NOT silently discard data: invalid records are moved to a backup key in LocalStorage
@@ -541,6 +562,7 @@ export function cleanupIneligibleAttendanceRecords() {
     return { archivedCount: invalid.length, backupKey, archived: invalid };
 }
 
+// Valide les champs, les horaires, la date d'embauche et l'absence de doublon d'un pointage.
 export function validateAttendancePayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
         { field: 'employeeId', label: t('attendance.colEmployee'), value: payload.employeeId, checks: [Rules.required] },
@@ -595,6 +617,7 @@ export function validateAttendancePayload(payload, editingId = null) {
     };
 }
 
+// Enregistre un nouveau pointage validé, calcule ses heures et journalise l'action.
 export function createAttendance(payload) {
     const validation = validateAttendancePayload(payload);
     if (!validation.valid) {
@@ -637,6 +660,7 @@ export function createAttendance(payload) {
     return record;
 }
 
+// Met à jour un pointage existant après validation et recalcule les heures travaillées.
 export function updateAttendance(id, payload) {
     const records = getAllAttendance();
     const index = records.findIndex((r) => r.id === id);
@@ -687,6 +711,7 @@ export function updateAttendance(id, payload) {
     return updated;
 }
 
+// Applique en masse un statut de présence pour plusieurs employés à une date tout en protégeant les congés.
 /**
  * Applies a bulk status update for the given eligible employee IDs on `date`.
  * Preserves existing check-in, check-out, and notes unless `clearTimes: true`.
@@ -767,6 +792,7 @@ export function bulkUpdateDailyAttendance(date, employeeIds, targetStatus, { cle
     };
 }
 
+// Supprime un enregistrement de présence par son identifiant et journalise la suppression.
 export function deleteAttendance(id) {
     const records = getAllAttendance();
     const target = records.find((r) => r.id === id);
@@ -785,6 +811,7 @@ export function deleteAttendance(id) {
     });
 }
 
+// Calcule les compteurs quotidiens et les heures de présence pour une date donnée.
 export function getDailyAttendanceSummary(date = getTodayISO()) {
     const records = getDailyAttendanceRecords(date);
     const eligibleEmployees = getEligibleEmployeesForDate(date);
@@ -818,6 +845,7 @@ export function getDailyAttendanceSummary(date = getTodayISO()) {
     return counts;
 }
 
+// Agrège les statistiques mensuelles globales et par employé pour un mois ISO donné.
 export function getMonthlyAttendanceSummary(monthISO = getMonthISO()) {
     const records = getAllAttendance().filter((r) => String(r.date || '').startsWith(monthISO));
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
@@ -871,6 +899,7 @@ export function getMonthlyAttendanceSummary(monthISO = getMonthISO()) {
     };
 }
 
+// Exporte les pointages filtrés dans un fichier CSV téléchargeable.
 export function exportAttendanceToCsv(records = getAttendanceEnriched()) {
     const headers = [
         'Attendance ID',
@@ -903,11 +932,13 @@ export function exportAttendanceToCsv(records = getAttendanceEnriched()) {
     toCsvAndDownload(`attendance-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
 }
 
+// Retourne l'heure locale actuelle formatée en HH:MM.
 function getCurrentTimeHHMM() {
     const now = new Date();
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
+// Retourne l'historique trié des présences d'un employé avec les heures calculées.
 export function getEmployeeAttendance(employeeId) {
     if (!employeeId) return [];
     return getAllAttendance()
@@ -916,6 +947,7 @@ export function getEmployeeAttendance(employeeId) {
         .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
 }
 
+// Calcule les totaux de statuts et d'heures travaillées pour un employé.
 export function getEmployeeAttendanceSummary(employeeId, records = getEmployeeAttendance(employeeId)) {
     const summary = {
         totalRecords: records.length,
@@ -940,11 +972,13 @@ export function getEmployeeAttendanceSummary(employeeId, records = getEmployeeAt
     return summary;
 }
 
+// Retourne le pointage du jour d'un employé s'il existe.
 export function getTodayEmployeeAttendance(employeeId, date = getTodayISO()) {
     if (!employeeId) return null;
     return getAllAttendance().find((rec) => rec.employeeId === employeeId && rec.date === date) || null;
 }
 
+// Enregistre l'heure d'arrivée d'un employé pour aujourd'hui ou remplace un absent automatique.
 export function clockInEmployee(employeeId, checkInTime = getCurrentTimeHHMM()) {
     const emp = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === employeeId);
     if (!emp) {
@@ -1027,6 +1061,7 @@ export function clockInEmployee(employeeId, checkInTime = getCurrentTimeHHMM()) 
     return record;
 }
 
+// Enregistre l'heure de départ d'un employé aujourd'hui et calcule sa durée de travail.
 export function clockOutEmployee(employeeId, checkOutTime = getCurrentTimeHHMM()) {
     const emp = readCollection(STORAGE_KEYS.EMPLOYEES).find((e) => e.id === employeeId);
     if (!emp) {
@@ -1085,6 +1120,7 @@ export function clockOutEmployee(employeeId, checkOutTime = getCurrentTimeHHMM()
     return updated;
 }
 
+// Exporte l'historique personnel des présences d'un employé au format CSV.
 export function exportEmployeeAttendanceToCsv(employee, records = getEmployeeAttendance(employee?.id)) {
     const empName = `${employee?.firstName || ''} ${employee?.lastName || ''}`.trim();
     const headers = ['Attendance ID', 'Date', 'Check-in', 'Check-out', 'Working Hours', 'Status', 'Notes'];

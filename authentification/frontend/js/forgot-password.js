@@ -103,5 +103,7 @@ async function handleForgotPassword(event) {
     }
 }
 
+// Déclenche l'envoi du formulaire de mot de passe oublié lors de sa soumission.
 forgotForm.addEventListener('submit', handleForgotPassword);
+// Efface l'erreur affichée dès que l'utilisateur modifie son adresse e-mail.
 emailInput.addEventListener('input', clearError);

@@ -40,6 +40,7 @@ const state = {
     lastInitInfo: null,
 };
 
+// Initialise les pointages du jour sélectionné et mémorise le résultat.
 function syncDailyInitialization() {
     if (!isValidISODate(state.selectedDate)) {
         state.selectedDate = getTodayISO();
@@ -47,6 +48,7 @@ function syncDailyInitialization() {
     state.lastInitInfo = initializeDailyAttendance(state.selectedDate);
 }
 
+// Valide une date puis actualise les pointages affichés pour ce jour.
 function setSelectedDate(nextDate) {
     if (!isValidISODate(nextDate)) {
         toastError(t('attendance.validDateError'));
@@ -59,6 +61,7 @@ function setSelectedDate(nextDate) {
     renderPage();
 }
 
+// Affiche le formulaire de modification d'un pointage.
 function openEditAttendanceModal(record) {
     if (!record) return;
 
@@ -81,7 +84,9 @@ function openEditAttendanceModal(record) {
                 <div>
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('attendance.attendanceStatus'))} <span class="text-rose-500">*</span></label>
                     <select name="status" id="att-edit-status" required class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-                        ${ATTENDANCE_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${record.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
+                        ${ATTENDANCE_STATUSES.map(
+                            /* Crée une option traduite pour chaque statut de présence. */
+                            (s) => `<option value="${escapeHtml(s)}" ${record.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
                     </select>
                     <p data-error-for="status" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>
                 </div>
@@ -123,13 +128,16 @@ function openEditAttendanceModal(record) {
             <button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">${escapeHtml(t('common.cancel'))}</button>
             <button type="submit" form="attendance-edit-form" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">${escapeHtml(t('common.saveChanges'))}</button>
         `,
-        onMount: (root) => {
+        onMount:
+            // Relie le formulaire aux horaires et à la sauvegarde du pointage.
+            (root) => {
             const form = root.querySelector('#attendance-edit-form');
             const statusSelect = root.querySelector('#att-edit-status');
             const checkInInput = root.querySelector('#att-edit-checkin');
             const checkOutInput = root.querySelector('#att-edit-checkout');
             const hoursPreview = root.querySelector('#att-edit-hours-preview');
 
+            // Recalcule les heures et désactive les horaires pour un statut non travaillé.
             const syncTimes = () => {
                 const summary = getAttendanceWorkSummary({
                     status: statusSelect.value,
@@ -147,7 +155,9 @@ function openEditAttendanceModal(record) {
             checkInInput?.addEventListener('input', syncTimes);
             checkOutInput?.addEventListener('input', syncTimes);
 
-            form?.addEventListener('submit', (e) => {
+            form?.addEventListener('submit',
+                // Enregistre les valeurs modifiées et affiche les erreurs éventuelles.
+                (e) => {
                 e.preventDefault();
                 applyFormErrors(form, {});
                 const fd = new FormData(form);
@@ -173,6 +183,7 @@ function openEditAttendanceModal(record) {
     });
 }
 
+// Demande confirmation avant de marquer comme absents les employés éligibles.
 function openMarkAllAbsentModal(eligibleCount) {
     const formattedDate = formatDate(state.selectedDate);
 
@@ -195,11 +206,17 @@ function openMarkAllAbsentModal(eligibleCount) {
             <button type="button" data-modal-close class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">${escapeHtml(t('common.cancel'))}</button>
             <button type="submit" form="mark-all-absent-form" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700">${escapeHtml(t('attendance.confirmMarkAllAbsent'))}</button>
         `,
-        onMount: (root) => {
-            root.querySelector('#mark-all-absent-form')?.addEventListener('submit', (e) => {
+        onMount:
+            // Relie la confirmation du formulaire à la mise à jour collective.
+            (root) => {
+            root.querySelector('#mark-all-absent-form')?.addEventListener('submit',
+                // Applique le statut absent tout en respectant les congés approuvés.
+                (e) => {
                 e.preventDefault();
                 const clearTimes = Boolean(root.querySelector('#clear-times-checkbox')?.checked);
-                const eligibleIds = getEligibleEmployeesForDate(state.selectedDate).map((emp) => emp.id);
+                const eligibleIds = getEligibleEmployeesForDate(state.selectedDate).map(
+                    /* Récupère l'identifiant de chaque employé admissible au pointage. */
+                    (emp) => emp.id);
                 try {
                     const res = bulkUpdateDailyAttendance(state.selectedDate, eligibleIds, 'Absent', { clearTimes });
                     closeModal();
@@ -217,11 +234,14 @@ function openMarkAllAbsentModal(eligibleCount) {
     });
 }
 
+// Filtre et trie les pointages quotidiens selon la recherche et les sélections.
 function getFilteredDailyRows() {
     const all = getDailyAttendanceRecords(state.selectedDate);
     const q = normalizeSearchText(state.search);
 
-    const filtered = all.filter((rec) => {
+    const filtered = all.filter(
+        /* Garde les pointages correspondant à la recherche, au département et au statut. */
+        (rec) => {
         if (q) {
             const haystack = normalizeSearchText(`${rec.employeeId} ${rec.employeeName} ${rec.departmentName} ${rec.jobTitle} ${rec.status} ${translateStatus(rec.status)}`);
             if (!haystack.includes(q)) return false;
@@ -231,7 +251,9 @@ function getFilteredDailyRows() {
         return true;
     });
 
-    filtered.sort((a, b) => {
+    filtered.sort(
+        /* Compare deux pointages selon la colonne et le sens de tri choisis. */
+        (a, b) => {
         const key = state.sortKey;
         let valA = a[key] ?? '';
         let valB = b[key] ?? '';
@@ -247,6 +269,7 @@ function getFilteredDailyRows() {
     return { all, filtered };
 }
 
+// Affiche les indicateurs, filtres et pointages de la vue courante.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content) return;
@@ -403,7 +426,9 @@ function renderPage() {
                                 { value: 'Late', label: translateStatus('Late'), count: daily.Late },
                                 { value: 'Half-day', label: translateStatus('Half-day'), count: daily['Half-day'] },
                                 { value: 'On Leave', label: translateStatus('On Leave'), count: daily['On Leave'] },
-                            ].map((pill) => `
+                            ].map(
+                                /* Construit un filtre de statut avec son compteur. */
+                                (pill) => `
                                 <button type="button" data-status-pill="${escapeHtml(pill.value)}"
                                     class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                                         state.status === pill.value
@@ -419,7 +444,9 @@ function renderPage() {
                         <div class="flex flex-wrap items-center gap-2.5">
                             <select id="att-dept-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                                 <option value="">${escapeHtml(t('attendance.allDepartments'))}</option>
-                                ${departments.map((d) => `<option value="${escapeHtml(d.id)}" ${state.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
+                                ${departments.map(
+                                    /* Crée une option pour chaque département disponible. */
+                                    (d) => `<option value="${escapeHtml(d.id)}" ${state.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
                             </select>
 
                             ${(state.search || state.departmentId || state.status) ? `
@@ -441,7 +468,9 @@ function renderPage() {
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <select id="bulk-target-status" class="h-8 rounded-lg border border-blue-200 bg-white px-2.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                    ${ATTENDANCE_STATUSES.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(translateStatus(s))}</option>`).join('')}
+                                    ${ATTENDANCE_STATUSES.map(
+                                        /* Crée une option traduite pour chaque statut de pointage. */
+                                        (s) => `<option value="${escapeHtml(s)}">${escapeHtml(translateStatus(s))}</option>`).join('')}
                                 </select>
                                 <button type="button" id="bulk-apply-btn" class="h-8 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700">
                                     ${escapeHtml(t('attendance.applyToSelected'))}
@@ -459,24 +488,35 @@ function renderPage() {
     bindEvents(all, filtered, monthly, eligibleEmployees);
 }
 
+// Relie les commandes de date, filtres, sélection groupée et exportation.
 function bindEvents(all, filtered, monthly, eligibleEmployees) {
-    document.getElementById('att-prev-day')?.addEventListener('click', () => {
+    document.getElementById('att-prev-day')?.addEventListener('click',
+        // Affiche la journée précédente.
+        () => {
         setSelectedDate(addDaysISO(state.selectedDate, -1));
     });
 
-    document.getElementById('att-next-day')?.addEventListener('click', () => {
+    document.getElementById('att-next-day')?.addEventListener('click',
+        // Affiche la journée suivante.
+        () => {
         setSelectedDate(addDaysISO(state.selectedDate, 1));
     });
 
-    document.getElementById('att-today-btn')?.addEventListener('click', () => {
+    document.getElementById('att-today-btn')?.addEventListener('click',
+        // Revient aux pointages de la journée actuelle.
+        () => {
         setSelectedDate(getTodayISO());
     });
 
-    document.getElementById('att-date-picker')?.addEventListener('change', (e) => {
+    document.getElementById('att-date-picker')?.addEventListener('change',
+        // Charge la date choisie si le champ contient une valeur.
+        (e) => {
         if (e.target.value) setSelectedDate(e.target.value);
     });
 
-    document.getElementById('export-att-btn')?.addEventListener('click', () => {
+    document.getElementById('export-att-btn')?.addEventListener('click',
+        // Exporte les pointages filtrés vers un fichier CSV.
+        () => {
         if (!filtered.length) {
             toastError(t('attendance.noExportToast'));
             return;
@@ -485,21 +525,29 @@ function bindEvents(all, filtered, monthly, eligibleEmployees) {
         toastSuccess(t('attendance.exportedToast', { count: filtered.length }));
     });
 
-    document.querySelectorAll('[data-att-tab]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-att-tab]').forEach(
+        // Relie chaque onglet à la vue quotidienne ou mensuelle.
+        (btn) => {
+        btn.addEventListener('click',
+            // Change la vue affichée puis actualise la page.
+            () => {
             state.viewTab = btn.getAttribute('data-att-tab');
             renderPage();
         });
     });
 
-    document.getElementById('att-month-filter')?.addEventListener('change', (e) => {
+    document.getElementById('att-month-filter')?.addEventListener('change',
+        // Charge le résumé du mois choisi.
+        (e) => {
         if (e.target.value) {
             state.month = e.target.value;
             renderPage();
         }
     });
 
-    document.getElementById('mark-all-present-btn')?.addEventListener('click', async () => {
+    document.getElementById('mark-all-present-btn')?.addEventListener('click',
+        // Confirme puis marque présents tous les employés admissibles.
+        async () => {
         if (!eligibleEmployees.length) return;
         const confirmed = await confirmDialog({
             title: t('attendance.markAllPresent'),
@@ -512,7 +560,9 @@ function bindEvents(all, filtered, monthly, eligibleEmployees) {
         try {
             const res = bulkUpdateDailyAttendance(
                 state.selectedDate,
-                eligibleEmployees.map((e) => e.id),
+                eligibleEmployees.map(
+                    /* Récupère les identifiants des employés admissibles. */
+                    (e) => e.id),
                 'Present',
                 { clearTimes: false }
             );
@@ -524,26 +574,36 @@ function bindEvents(all, filtered, monthly, eligibleEmployees) {
         }
     });
 
-    document.getElementById('mark-all-absent-btn')?.addEventListener('click', () => {
+    document.getElementById('mark-all-absent-btn')?.addEventListener('click',
+        // Ouvre la confirmation avant de marquer les employés absents.
+        () => {
         if (!eligibleEmployees.length) return;
         openMarkAllAbsentModal(eligibleEmployees.length);
     });
 
-    document.querySelectorAll('[data-status-pill]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-status-pill]').forEach(
+        // Relie chaque filtre rapide au statut correspondant.
+        (btn) => {
+        btn.addEventListener('click',
+            // Applique le statut choisi puis revient à la première page.
+            () => {
             state.status = btn.getAttribute('data-status-pill');
             state.page = 1;
             renderPage();
         });
     });
 
-    document.getElementById('att-dept-filter')?.addEventListener('change', (e) => {
+    document.getElementById('att-dept-filter')?.addEventListener('change',
+        // Applique le département choisi et réinitialise la pagination.
+        (e) => {
         state.departmentId = e.target.value;
         state.page = 1;
         renderPage();
     });
 
-    document.getElementById('att-clear-filters')?.addEventListener('click', () => {
+    document.getElementById('att-clear-filters')?.addEventListener('click',
+        // Réinitialise la recherche et les filtres de présence.
+        () => {
         state.search = '';
         state.departmentId = '';
         state.status = '';
@@ -552,19 +612,25 @@ function bindEvents(all, filtered, monthly, eligibleEmployees) {
         renderPage();
     });
 
-    document.getElementById('att-select-all-matching')?.addEventListener('click', () => {
+    document.getElementById('att-select-all-matching')?.addEventListener('click',
+        // Sélectionne tous les employés correspondant aux filtres courants.
+        () => {
         for (const r of filtered) {
             state.selectedEmployeeIds.add(r.employeeId);
         }
         renderPage();
     });
 
-    document.getElementById('att-clear-selection')?.addEventListener('click', () => {
+    document.getElementById('att-clear-selection')?.addEventListener('click',
+        // Efface la sélection des employés.
+        () => {
         state.selectedEmployeeIds.clear();
         renderPage();
     });
 
-    document.getElementById('bulk-apply-btn')?.addEventListener('click', async () => {
+    document.getElementById('bulk-apply-btn')?.addEventListener('click',
+        // Demande confirmation et applique le statut choisi aux employés sélectionnés.
+        async () => {
         const targetStatus = document.getElementById('bulk-target-status')?.value;
         const selectedIds = Array.from(state.selectedEmployeeIds);
         if (!selectedIds.length || !targetStatus) return;
@@ -602,9 +668,12 @@ function bindEvents(all, filtered, monthly, eligibleEmployees) {
     renderDailyTableOnly();
 }
 
+// Affiche un résumé mensuel des pointages par employé.
 function renderMonthlySummary(host, monthly) {
     const q = normalizeSearchText(state.search);
-    const rows = monthly.byEmployee.filter((r) => {
+    const rows = monthly.byEmployee.filter(
+        /* Garde les employés dont le nom ou l'identifiant correspond à la recherche. */
+        (r) => {
         if (!q) return true;
         return normalizeSearchText(`${r.employeeName} ${r.employeeId}`).includes(q);
     });
@@ -634,7 +703,9 @@ function renderMonthlySummary(host, monthly) {
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-                    ${rows.map((r) => `
+                    ${rows.map(
+                        /* Construit la ligne récapitulative des heures et statuts de l'employé. */
+                        (r) => `
                         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                             <td class="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(r.employeeName)} <span class="font-mono text-xs font-normal text-slate-400">(${escapeHtml(r.employeeId)})</span></td>
                             <td class="px-4 py-3 tabular-nums">${formatNumber(r.daysLogged)}</td>
@@ -652,6 +723,7 @@ function renderMonthlySummary(host, monthly) {
     `;
 }
 
+// Affiche le tableau quotidien et relie les cases de sélection et actions de ligne.
 function renderDailyTableOnly() {
     const host = document.getElementById('att-body-host');
     if (!host) return;
@@ -662,7 +734,9 @@ function renderDailyTableOnly() {
     const start = (state.page - 1) * state.pageSize;
     const pageRows = filtered.slice(start, start + state.pageSize);
 
-    const allPageSelected = pageRows.length > 0 && pageRows.every((r) => state.selectedEmployeeIds.has(r.employeeId));
+    const allPageSelected = pageRows.length > 0 && pageRows.every(
+        /* Vérifie que chaque employé de la page est déjà sélectionné. */
+        (r) => state.selectedEmployeeIds.has(r.employeeId));
 
     renderDataTable(host, {
         columns: [
@@ -670,19 +744,22 @@ function renderDailyTableOnly() {
                 key: 'select',
                 label: t('attendance.colSelect'),
                 headerHtml: `<input type="checkbox" id="att-select-page" ${allPageSelected ? 'checked' : ''} aria-label="${escapeHtml(t('attendance.selectPageAria'))}" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">`,
-                render: (r) => `<input type="checkbox" data-att-select="${escapeHtml(r.employeeId)}" ${state.selectedEmployeeIds.has(r.employeeId) ? 'checked' : ''} aria-label="${escapeHtml(t('attendance.selectEmpAria', { name: r.employeeName }))}" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">`,
+                render: /* Affiche la case permettant de sélectionner cet employé. */
+                    (r) => `<input type="checkbox" data-att-select="${escapeHtml(r.employeeId)}" ${state.selectedEmployeeIds.has(r.employeeId) ? 'checked' : ''} aria-label="${escapeHtml(t('attendance.selectEmpAria', { name: r.employeeName }))}" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">`,
             },
             {
                 key: 'employeeId',
                 label: t('attendance.colEmpId'),
                 sortable: true,
-                render: (r) => `<span class="font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(r.employeeId)}</span>`,
+                render: /* Affiche l'identifiant de l'employé. */
+                    (r) => `<span class="font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(r.employeeId)}</span>`,
             },
             {
                 key: 'employeeName',
                 label: t('attendance.colEmployee'),
                 sortable: true,
-                render: (r) => `
+                render: /* Affiche le nom de l'employé et son avatar. */
+                    (r) => `
                     <a href="employee-details.html?id=${encodeURIComponent(r.employeeId)}" class="flex items-center gap-2.5 group/emp">
                         ${renderAvatar({ firstName: r.firstName, lastName: r.lastName, photo: r.employeePhoto }, 'h-8 w-8 text-xs')}
                         <span class="truncate text-xs font-semibold text-slate-900 group-hover/emp:text-blue-600 dark:text-slate-100 dark:group-hover/emp:text-blue-400">${escapeHtml(r.employeeName)}</span>
@@ -693,35 +770,42 @@ function renderDailyTableOnly() {
                 key: 'date',
                 label: t('attendance.colDate'),
                 sortable: true,
-                render: (r) => `<span class="tabular-nums text-xs">${formatDate(r.date)}</span>`,
+                render: /* Formate la date du pointage. */
+                    (r) => `<span class="tabular-nums text-xs">${formatDate(r.date)}</span>`,
             },
             {
                 key: 'departmentName',
                 label: t('attendance.colDepartment'),
                 sortable: true,
-                render: (r) => `<span class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(r.departmentName)}</span>`,
+                render: /* Affiche le département de l'employé. */
+                    (r) => `<span class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(r.departmentName)}</span>`,
             },
             {
                 key: 'jobTitle',
                 label: t('attendance.colJobTitle'),
                 sortable: true,
-                render: (r) => `<span class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(r.jobTitle)}</span>`,
+                render: /* Affiche le poste de l'employé. */
+                    (r) => `<span class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(r.jobTitle)}</span>`,
             },
             {
                 key: 'checkIn',
                 label: t('attendance.colCheckIn'),
-                render: (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkIn || '—')}</span>`,
+                render: /* Affiche l'heure d'arrivée ou un tiret si elle manque. */
+                    (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkIn || '—')}</span>`,
             },
             {
                 key: 'checkOut',
                 label: t('attendance.colCheckOut'),
-                render: (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkOut || '—')}</span>`,
+                render: /* Affiche l'heure de départ ou un tiret si elle manque. */
+                    (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkOut || '—')}</span>`,
             },
             {
                 key: 'workingHours',
                 label: t('attendance.colHours'),
                 sortable: true,
-                render: (r) => {
+                render:
+                    // Calcule et affiche les heures travaillées et leur écart à la durée cible.
+                    (r) => {
                     const summary = getAttendanceWorkSummary(r);
                     return `<div class="flex flex-col"><span class="tabular-nums text-xs font-semibold text-slate-800 dark:text-slate-200">${formatHoursClock(summary.workingHours)}</span><span class="text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(formatWorkBalance(summary))}</span></div>`;
                 },
@@ -730,13 +814,15 @@ function renderDailyTableOnly() {
                 key: 'status',
                 label: t('attendance.colStatus'),
                 sortable: true,
-                render: (r) => renderStatusBadge(r.status),
+                render: /* Affiche le statut du pointage sous forme de badge. */
+                    (r) => renderStatusBadge(r.status),
             },
             {
                 key: 'actions',
                 label: t('attendance.colActions'),
                 align: 'right',
-                render: (r) => `
+                render: /* Construit les boutons de modification et de suppression du pointage. */
+                    (r) => `
                     <div class="inline-flex items-center justify-end gap-1">
                         <button type="button" data-att-edit="${escapeHtml(r.id)}" title="${escapeHtml(t('attendance.editTitleAttr'))}" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                             ${icon('pencil', 'h-3.5 w-3.5')}
@@ -756,7 +842,9 @@ function renderDailyTableOnly() {
         pageSize: state.pageSize,
         pageSizeOptions: [10, 25, 50, 100],
         totalItems: filtered.length,
-        onSort: (key) => {
+        onSort:
+            // Change le sens du tri ou sélectionne une autre colonne.
+            (key) => {
             if (state.sortKey === key) {
                 state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
             } else {
@@ -765,11 +853,15 @@ function renderDailyTableOnly() {
             }
             renderDailyTableOnly();
         },
-        onPageChange: (next) => {
+        onPageChange:
+            // Enregistre la page choisie et actualise le tableau quotidien.
+            (next) => {
             state.page = next;
             renderDailyTableOnly();
         },
-        onPageSizeChange: (nextSize) => {
+        onPageSizeChange:
+            // Applique la taille de page choisie et revient au début.
+            (nextSize) => {
             state.pageSize = nextSize;
             state.page = 1;
             renderDailyTableOnly();
@@ -783,9 +875,13 @@ function renderDailyTableOnly() {
         },
     });
 
-    const recordMap = new Map(all.map((r) => [r.id, r]));
+    const recordMap = new Map(all.map(
+        /* Associe chaque identifiant de pointage à ses données. */
+        (r) => [r.id, r]));
 
-    host.querySelector('#att-select-page')?.addEventListener('change', (e) => {
+    host.querySelector('#att-select-page')?.addEventListener('change',
+        // Sélectionne ou désélectionne toutes les lignes de la page.
+        (e) => {
         if (e.target.checked) {
             for (const r of pageRows) state.selectedEmployeeIds.add(r.employeeId);
         } else {
@@ -794,8 +890,12 @@ function renderDailyTableOnly() {
         renderPage();
     });
 
-    host.querySelectorAll('[data-att-select]').forEach((cb) => {
-        cb.addEventListener('change', (e) => {
+    host.querySelectorAll('[data-att-select]').forEach(
+        // Relie chaque case à la sélection de l'employé concerné.
+        (cb) => {
+        cb.addEventListener('change',
+            // Ajoute ou retire l'employé de la sélection puis actualise la page.
+            (e) => {
             const empId = cb.getAttribute('data-att-select');
             if (e.target.checked) {
                 state.selectedEmployeeIds.add(empId);
@@ -806,15 +906,23 @@ function renderDailyTableOnly() {
         });
     });
 
-    host.querySelectorAll('[data-att-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    host.querySelectorAll('[data-att-edit]').forEach(
+        // Relie les boutons de modification aux pointages de la ligne.
+        (btn) => {
+        btn.addEventListener('click',
+            // Ouvre le pointage correspondant en modification.
+            () => {
             const rec = recordMap.get(btn.getAttribute('data-att-edit'));
             if (rec) openEditAttendanceModal(rec);
         });
     });
 
-    host.querySelectorAll('[data-att-delete]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+    host.querySelectorAll('[data-att-delete]').forEach(
+        // Relie les boutons de suppression aux pointages de la ligne.
+        (btn) => {
+        btn.addEventListener('click',
+            // Demande confirmation avant de supprimer le pointage choisi.
+            async () => {
             const rec = recordMap.get(btn.getAttribute('data-att-delete'));
             if (!rec) return;
             const confirmed = await confirmDialog({
@@ -841,12 +949,16 @@ initAdminPage({
     activePage: 'attendance',
     titleKey: 'attendance.title',
     breadcrumbs: [{ labelKey: 'nav.attendance' }],
-    onSearch: (val) => {
+    onSearch:
+        // Applique la recherche globale et revient à la première page.
+        (val) => {
         state.search = val;
         state.page = 1;
         renderPage();
     },
-    renderContent: () => {
+    renderContent:
+        // Lit la date transmise dans l'adresse, initialise les pointages et affiche la page.
+        () => {
         const params = new URLSearchParams(window.location.search);
         const paramDate = params.get('date');
         if (paramDate && isValidISODate(paramDate)) {

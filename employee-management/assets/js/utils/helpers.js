@@ -1,3 +1,4 @@
+// Échappe les caractères spéciaux HTML pour éviter toute injection dans le DOM.
 export function escapeHtml(value) {
     if (value === null || value === undefined) return '';
     return String(value)
@@ -8,6 +9,7 @@ export function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+// Normalise une chaîne en minuscules sans accents pour faciliter la recherche.
 // Normalizes search text so matching ignores case and diacritical marks.
 export function normalizeSearchText(value) {
     return String(value ?? '')
@@ -17,6 +19,7 @@ export function normalizeSearchText(value) {
         .toLowerCase();
 }
 
+// Retarde l'exécution d'une fonction jusqu'à la fin d'une pause de saisie.
 export function debounce(fn, delay = 200) {
     let timer = null;
     return (...args) => {
@@ -25,6 +28,7 @@ export function debounce(fn, delay = 200) {
     };
 }
 
+// Retourne la date locale du jour au format ISO (AAAA-MM-JJ).
 export function getTodayISO() {
     const now = new Date();
     const y = now.getFullYear();
@@ -33,12 +37,14 @@ export function getTodayISO() {
     return `${y}-${m}-${d}`;
 }
 
+// Retourne le mois courant au format ISO (AAAA-MM).
 export function getMonthISO(date = new Date()) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
     return `${y}-${m}`;
 }
 
+// Ajoute ou retire un nombre de jours à une date ISO et renvoie la nouvelle date.
 export function addDaysISO(isoDate, offsetDays) {
     const [y, m, d] = isoDate.split('-').map(Number);
     const dt = new Date(y, m - 1, d);
@@ -49,6 +55,7 @@ export function addDaysISO(isoDate, offsetDays) {
     return `${ry}-${rm}-${rd}`;
 }
 
+// Calcule le nombre de jours inclusifs entre deux dates ISO.
 export function getDaysBetweenInclusive(startISO, endISO) {
     if (!startISO || !endISO) return 0;
     const [sy, sm, sd] = startISO.split('-').map(Number);
@@ -59,11 +66,13 @@ export function getDaysBetweenInclusive(startISO, endISO) {
     return Math.round((end - start) / 86400000) + 1;
 }
 
+// Vérifie si deux intervalles de dates se chevauchent.
 export function datesOverlap(startA, endA, startB, endB) {
     if (!startA || !endA || !startB || !endB) return false;
     return startA <= endB && startB <= endA;
 }
 
+// Génère la liste de toutes les dates ISO comprises entre deux bornes incluses.
 /**
  * Generates an inclusive array of YYYY-MM-DD strings between startISO and endISO.
  */
@@ -88,6 +97,7 @@ export function getDateRangeInclusive(startISO, endISO) {
     return dates;
 }
 
+// Calcule le nombre de minutes travaillées entre une heure d'arrivée et de départ.
 export function calculateWorkingMinutes(checkIn, checkOut) {
     const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
     if (typeof checkIn !== 'string' || typeof checkOut !== 'string'
@@ -100,6 +110,7 @@ export function calculateWorkingMinutes(checkIn, checkOut) {
     return endMinutes - startMinutes;
 }
 
+// Convertit la durée travaillée entre arrivée et départ en heures décimales.
 /**
  * Calculates actual elapsed hours from HH:MM values as decimal hours.
  * Invalid, incomplete, and reversed time ranges return zero; equal times are valid.
@@ -109,6 +120,7 @@ export function calculateWorkingHours(checkIn, checkOut) {
     return minutes === null ? 0 : Math.round((minutes / 60) * 10000) / 10000;
 }
 
+// Extrait les initiales en majuscules à partir du prénom et du nom.
 export function getInitials(firstName = '', lastName = '') {
     const first = String(firstName).trim();
     const last = String(lastName).trim();
@@ -129,6 +141,7 @@ const AVATAR_PALETTES = [
     'bg-rose-50 text-rose-700 ring-rose-200/70 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-800/50',
 ];
 
+// Choisit une palette de couleurs stable pour un avatar à partir d'une graine texte.
 export function getAvatarPalette(seed = '') {
     let hash = 0;
     for (let i = 0; i < seed.length; i += 1) {
@@ -138,6 +151,7 @@ export function getAvatarPalette(seed = '') {
     return AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length];
 }
 
+// Génère le HTML d'un avatar avec photo ou initiales de secours.
 export function renderAvatar(person, sizeClass = 'h-9 w-9 text-xs') {
     const first = person?.firstName || person?.name || '';
     const last = person?.lastName || '';
@@ -152,7 +166,9 @@ export function renderAvatar(person, sizeClass = 'h-9 w-9 text-xs') {
     return `<span class="${sizeClass} inline-flex shrink-0 items-center justify-center rounded-full font-semibold ring-1 ${getAvatarPalette(fullName)}">${escapeHtml(getInitials(first, last))}</span>`;
 }
 
+// Construit un fichier CSV encodé en UTF-8 et déclenche son téléchargement.
 export function toCsvAndDownload(filename, headers, rows) {
+    // Protège une cellule CSV contenant des virgules, guillemets ou retours à la ligne.
     const escapeCell = (cell) => {
         const str = cell === null || cell === undefined ? '' : String(cell);
         if (/[",\n\r]/.test(str)) {
@@ -177,6 +193,7 @@ export function toCsvAndDownload(filename, headers, rows) {
     URL.revokeObjectURL(url);
 }
 
+// Sérialise des données en JSON formaté et lance le téléchargement du fichier.
 export function downloadJsonFile(filename, data) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8;' });
     const url = URL.createObjectURL(blob);

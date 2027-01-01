@@ -13,6 +13,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    // Prépare les informations publiques de l'utilisateur connecté.
     public static function serializeUser(User $user): array
     {
         return [
@@ -130,6 +131,7 @@ class AuthController extends Controller
 
         $status = Password::reset(
             $credentials,
+            // Enregistre le nouveau mot de passe et révoque les jetons existants.
             function (User $user, string $password): void {
                 $user->password = $password;
                 $user->must_change_password = false;

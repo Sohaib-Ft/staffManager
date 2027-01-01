@@ -25,6 +25,7 @@ const VARIANT_STYLES = {
     },
 };
 
+// Crée le conteneur partagé des notifications s'il manque, puis le retourne.
 function getContainer() {
     let container = document.getElementById('toast-container');
     if (!container) {
@@ -37,6 +38,7 @@ function getContainer() {
     return container;
 }
 
+// Affiche une notification temporaire et retourne sa fonction de fermeture.
 export function showToast({ type = 'info', title = '', message = '', duration = 4000 } = {}) {
     const style = VARIANT_STYLES[type] || VARIANT_STYLES.info;
     const container = getContainer();
@@ -58,11 +60,14 @@ export function showToast({ type = 'info', title = '', message = '', duration = 
         </button>
     `;
 
+    // Masque la notification et la retire ensuite du document.
     const dismiss = () => {
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(4px)';
         toast.style.transition = 'opacity 140ms ease, transform 140ms ease';
-        setTimeout(() => toast.remove(), 150);
+        setTimeout(
+            // Supprime le nœud une fois son animation de fermeture terminée.
+            () => toast.remove(), 150);
     };
 
     toast.querySelector('.toast-close')?.addEventListener('click', dismiss);
@@ -75,7 +80,11 @@ export function showToast({ type = 'info', title = '', message = '', duration = 
     return dismiss;
 }
 
+// Affiche un message de réussite avec son titre par défaut.
 export const toastSuccess = (message, title = t('toast.success')) => showToast({ type: 'success', title, message });
+// Affiche un message d'erreur avec une durée prolongée.
 export const toastError = (message, title = t('toast.error')) => showToast({ type: 'error', title, message, duration: 5500 });
+// Affiche un message d'avertissement avec son titre par défaut.
 export const toastWarning = (message, title = t('toast.warning')) => showToast({ type: 'warning', title, message });
+// Affiche un message informatif avec son titre par défaut.
 export const toastInfo = (message, title = t('toast.info')) => showToast({ type: 'info', title, message });

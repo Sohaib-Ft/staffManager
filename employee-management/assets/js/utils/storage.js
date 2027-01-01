@@ -3,6 +3,7 @@
  * and unique ID generation. Business data only — never stores credentials or roles.
  */
 
+// Lit et analyse une valeur JSON depuis localStorage en renvoyant le repli en cas d'erreur.
 export function readStorage(key, fallback = null) {
     try {
         const raw = localStorage.getItem(key);
@@ -17,6 +18,7 @@ export function readStorage(key, fallback = null) {
     }
 }
 
+// Enregistre une valeur sérialisée en JSON dans localStorage.
 export function writeStorage(key, value) {
     try {
         localStorage.setItem(key, JSON.stringify(value));
@@ -27,6 +29,7 @@ export function writeStorage(key, value) {
     }
 }
 
+// Supprime une clé donnée du stockage local du navigateur.
 export function removeStorage(key) {
     try {
         localStorage.removeItem(key);
@@ -35,6 +38,7 @@ export function removeStorage(key) {
     }
 }
 
+// Vérifie si une clé existe dans localStorage.
 export function hasStorageKey(key) {
     try {
         return localStorage.getItem(key) !== null;
@@ -43,6 +47,7 @@ export function hasStorageKey(key) {
     }
 }
 
+// Lit un tableau stocké dans localStorage et le réinitialise s'il est corrompu.
 export function readCollection(key) {
     const data = readStorage(key, []);
     if (!Array.isArray(data)) {
@@ -53,6 +58,7 @@ export function readCollection(key) {
     return data;
 }
 
+// Enregistre un tableau d'éléments dans localStorage après avoir vérifié son type.
 export function writeCollection(key, items) {
     if (!Array.isArray(items)) {
         throw new Error(`Invalid collection payload for "${key}".`);
@@ -60,6 +66,7 @@ export function writeCollection(key, items) {
     return writeStorage(key, items);
 }
 
+// Génère un identifiant séquentiel unique de type PREFIX-0001 à partir des éléments existants.
 /**
  * Generates sequential human-friendly IDs like EMP-0001 while guaranteeing uniqueness
  * even after deletions.

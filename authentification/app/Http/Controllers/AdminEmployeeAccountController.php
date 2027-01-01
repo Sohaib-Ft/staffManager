@@ -86,11 +86,13 @@ class AdminEmployeeAccountController extends Controller
         return implode('', $chars);
     }
 
+    // Choisit un caractère de l'alphabet sans biais modulo.
     private function pickChar(string $alphabet): string
     {
         return $alphabet[$this->secureIndex(strlen($alphabet))];
     }
 
+    // Tire un index aléatoire uniforme inférieur à la borne fournie.
     private function secureIndex(int $maxExclusive): int
     {
         $limit = intdiv(256, $maxExclusive) * $maxExclusive;

@@ -5,14 +5,17 @@ import { generateUniqueId, readCollection, writeCollection } from '../utils/stor
 import { Rules, validateFields } from '../utils/validation.js';
 import { logActivity } from './activity.service.js';
 
+// Retourne la liste brute de tous les départements enregistrés.
 export function getAllDepartments() {
     return readCollection(STORAGE_KEYS.DEPARTMENTS);
 }
 
+// Recherche et retourne un département par son identifiant ou null s'il n'existe pas.
 export function getDepartmentById(id) {
     return getAllDepartments().find((dept) => dept.id === id) || null;
 }
 
+// Enrichit chaque département avec le nom du responsable et le nombre de membres actifs ou totaux.
 export function getDepartmentsWithCounts() {
     const departments = getAllDepartments();
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
@@ -40,6 +43,7 @@ export function getDepartmentsWithCounts() {
     });
 }
 
+// Valide les champs obligatoires d'un département et vérifie l'unicité de son nom.
 export function validateDepartmentPayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
         { field: 'name', label: t('departments.deptName'), value: payload.name, checks: [Rules.required] },
@@ -60,6 +64,7 @@ export function validateDepartmentPayload(payload, editingId = null) {
     };
 }
 
+// Crée un nouveau département validé et journalise l'opération.
 export function createDepartment(payload) {
     const validation = validateDepartmentPayload(payload);
     if (!validation.valid) {
@@ -89,6 +94,7 @@ export function createDepartment(payload) {
     return department;
 }
 
+// Met à jour un département existant après validation et enregistre l'activité.
 export function updateDepartment(id, payload) {
     const departments = getAllDepartments();
     const index = departments.findIndex((d) => d.id === id);
@@ -126,6 +132,7 @@ export function updateDepartment(id, payload) {
     return updated;
 }
 
+// Rattache une liste d'employés à un département cible et retourne le nombre de changements.
 export function assignEmployeesToDepartment(departmentId, employeeIds = []) {
     const dept = getDepartmentById(departmentId);
     if (!dept) throw new Error(t('validation.targetDepartmentNotFound'));
@@ -156,6 +163,7 @@ export function assignEmployeesToDepartment(departmentId, employeeIds = []) {
     return updatedCount;
 }
 
+// Supprime un département en exigeant la réaffectation préalable de ses éventuels membres.
 /**
  * Deletes a department safely. If employees still belong to it, requires a valid
  * `reassignToDepartmentId` (or throws a structured error).

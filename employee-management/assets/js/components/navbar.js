@@ -7,7 +7,7 @@ import { icon } from '../utils/icons.js';
 import { readCollection } from '../utils/storage.js';
 import { renderGlobalSearch } from './search.js';
 
-// Renders the shared administration or employee topbar and its controls.
+// Construit la barre supérieure et ses contrôles pour l'administration ou l'employé.
 export function renderNavbar({
     title = t('nav.dashboard'),
     breadcrumbs = [],
@@ -44,9 +44,15 @@ export function renderNavbar({
 
     if (isEmployeePortal) {
         if (employee) {
-            const ownLeaves = readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.employeeId === employee.id);
-            const reviewedCount = ownLeaves.filter((l) => l.status === 'Approved' || l.status === 'Rejected').length;
-            const pendingCount = ownLeaves.filter((l) => l.status === 'Pending').length;
+            const ownLeaves = readCollection(STORAGE_KEYS.LEAVES).filter(
+                // Limite la liste des demandes aux congés de l'employé connecté.
+                (l) => l.employeeId === employee.id);
+            const reviewedCount = ownLeaves.filter(
+                // Compte ses demandes déjà approuvées ou refusées.
+                (l) => l.status === 'Approved' || l.status === 'Rejected').length;
+            const pendingCount = ownLeaves.filter(
+                // Compte ses demandes qui attendent encore une décision.
+                (l) => l.status === 'Pending').length;
             notifCount = pendingCount;
             if (pendingCount > 0) {
                 notifHeaderRight = `<a href="leaves.html?status=Pending" class="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400">${escapeHtml(t('navbar.pendingCount', { count: pendingCount }))}</a>`;
@@ -56,7 +62,9 @@ export function renderNavbar({
             recentActivities = getEmployeeActivities(employee).slice(0, 5);
         }
     } else {
-        const pendingLeaves = readCollection(STORAGE_KEYS.LEAVES).filter((l) => l.status === 'Pending');
+        const pendingLeaves = readCollection(STORAGE_KEYS.LEAVES).filter(
+            // Récupère les demandes de congé en attente pour le compteur administrateur.
+            (l) => l.status === 'Pending');
         notifCount = pendingLeaves.length;
         if (notifCount > 0) {
             const key = notifCount === 1 ? 'navbar.pendingLeaveOne' : 'navbar.pendingLeaveMany';
@@ -68,7 +76,9 @@ export function renderNavbar({
     const breadcrumbHtml = breadcrumbs.length
         ? `<nav class="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex dark:text-slate-400" aria-label="Breadcrumb">
             <a href="${escapeHtml(rootCrumbHref)}" class="hover:text-slate-900 dark:hover:text-slate-200">${escapeHtml(rootCrumbLabel)}</a>
-            ${breadcrumbs.map((crumb, index) => {
+            ${breadcrumbs.map(
+                // Construit un élément de fil d'Ariane avec lien sauf pour le dernier.
+                (crumb, index) => {
                 const isLast = index === breadcrumbs.length - 1;
                 return `
                     ${icon('chevron-right', 'h-3.5 w-3.5 text-slate-400 rtl-flip')}
@@ -121,7 +131,9 @@ export function renderNavbar({
                     </button>
                     <div id="language-menu" class="hidden absolute end-0 mt-2 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
                         <p class="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">${escapeHtml(t('languages.label'))}</p>
-                        ${LANGUAGE_OPTIONS.map((opt) => {
+                        ${LANGUAGE_OPTIONS.map(
+                            // Construit une option de langue et indique si elle est active.
+                            (opt) => {
                             const selected = opt.code === currentLang;
                             return `
                                 <button type="button" data-lang-choice="${escapeHtml(opt.code)}"
@@ -157,7 +169,9 @@ export function renderNavbar({
                             ${notifHeaderRight}
                         </div>
                         <div class="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
-                            ${recentActivities.length ? recentActivities.map((act) => `
+                            ${recentActivities.length ? recentActivities.map(
+                                // Présente une notification récente avec sa date relative.
+                                (act) => `
                                 <div class="px-4 py-3">
                                     <div class="flex items-center justify-between gap-2">
                                         <p class="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(act.title)}</p>

@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsurePasswordChanged
 {
+    // Bloque les requêtes normales tant que l'utilisateur n'a pas changé son mot de passe temporaire.
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();

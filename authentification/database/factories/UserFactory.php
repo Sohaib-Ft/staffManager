@@ -17,11 +17,7 @@ class UserFactory extends Factory
      */
     protected static ?string $password;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
+    // Prépare les valeurs par défaut d'un nouvel utilisateur de test.
     public function definition(): array
     {
         return [
@@ -33,11 +29,10 @@ class UserFactory extends Factory
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
+    // Retourne un état de fabrique avec l'adresse courriel non vérifiée.
     public function unverified(): static
     {
+        // Efface la date de vérification du compte généré.
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);

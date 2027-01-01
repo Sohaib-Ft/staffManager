@@ -6,11 +6,10 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    // Crée les tables des utilisateurs, des réinitialisations et des sessions.
     public function up(): void
     {
+        // Définit les colonnes de la table des utilisateurs.
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -22,12 +21,14 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        // Définit le stockage des jetons de réinitialisation de mot de passe.
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
             $table->string('token');
             $table->timestamp('created_at')->nullable();
         });
 
+        // Définit les colonnes utilisées pour les sessions Laravel.
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
             $table->foreignId('user_id')->nullable()->index();
@@ -38,9 +39,7 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
+    // Supprime les tables créées par cette migration.
     public function down(): void
     {
         Schema::dropIfExists('users');

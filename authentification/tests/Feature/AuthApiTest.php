@@ -38,6 +38,7 @@ class AuthApiTest extends TestCase
             ->assertJsonPath('user.email', 'admin@staffmanager.com');
     }
 
+    // Vérifie qu'un employé peut s'authentifier et retrouver sa session.
     public function test_employee_can_log_in_with_a_session(): void
     {
         $this->withHeader('Origin', 'http://127.0.0.1:5500');
@@ -59,6 +60,7 @@ class AuthApiTest extends TestCase
             ->assertJsonPath('user.role', 'user');
     }
 
+    // Vérifie que la déconnexion invalide la session authentifiée.
     public function test_session_logout_invalidates_the_authenticated_session(): void
     {
         $this->withHeader('Origin', 'http://127.0.0.1:5500');

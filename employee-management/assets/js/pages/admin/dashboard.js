@@ -16,6 +16,7 @@ import { animateCounter } from '../../utils/skeleton.js';
 let pageContext = null;
 let hasAnimatedDashboard = false;
 
+// Prépare le nombre de recrutements par mois sur les six derniers mois.
 function buildMonthlyRecruitmentSeries(employees) {
     const now = new Date();
     const locale = getIntlLocale();
@@ -29,14 +30,16 @@ function buildMonthlyRecruitmentSeries(employees) {
             key,
             label,
             shortLabel,
-            value: employees.filter((e) => String(e.hireDate || '').startsWith(key)).length,
+            value: employees.filter(
+                /* Compte les employés embauchés pendant le mois concerné. */
+                (e) => String(e.hireDate || '').startsWith(key)).length,
             color: '#2563eb',
         });
     }
     return months;
 }
 
-// Renders a single dashboard KPI card with an optional animated value.
+// Construit une carte d'indicateur avec une valeur éventuellement animée.
 function renderKpiCard({ label, value, subtext, iconName, accentClass, animate = false }) {
     const displayValue = typeof value === 'number' ? formatNumber(value) : String(value);
     return `
@@ -53,7 +56,7 @@ function renderKpiCard({ label, value, subtext, iconName, accentClass, animate =
     `;
 }
 
-// Renders the dashboard welcome header, KPIs, charts, and activity panels.
+// Affiche l'accueil, les indicateurs, les graphiques et les activités du tableau de bord.
 function renderDashboard() {
     const content = document.getElementById('page-content');
     if (!content) return;
@@ -68,13 +71,21 @@ function renderDashboard() {
     const leaveStats = getLeaveStatistics();
     const activities = getAllActivities();
 
-    const activeEmployees = employees.filter((e) => e.status === 'Active').length;
-    const inactiveEmployees = employees.filter((e) => e.status === 'Inactive' || e.status === 'Terminated').length;
+    const activeEmployees = employees.filter(
+        /* Compte les employés actuellement actifs. */
+        (e) => e.status === 'Active').length;
+    const inactiveEmployees = employees.filter(
+        /* Compte les employés inactifs ou dont le contrat est terminé. */
+        (e) => e.status === 'Inactive' || e.status === 'Terminated').length;
     const presentToday = todaySummary.Present + todaySummary.Late + todaySummary['Half-day'];
     const absentToday = todaySummary.Absent;
-    const pendingLeaves = leaves.filter((l) => l.status === 'Pending');
+    const pendingLeaves = leaves.filter(
+        /* Garde les demandes de congé qui attendent une décision. */
+        (l) => l.status === 'Pending');
     const recentEmployees = [...employees]
-        .sort((a, b) => String(b.hireDate || '').localeCompare(String(a.hireDate || '')))
+        .sort(
+            /* Classe les employés du plus récent au plus ancien recrutement. */
+            (a, b) => String(b.hireDate || '').localeCompare(String(a.hireDate || '')))
         .slice(0, 5);
 
     const displayName = pageContext?.settings?.adminProfile?.displayName || pageContext?.user?.name || t('nav.admin');
@@ -137,7 +148,9 @@ function renderDashboard() {
                 ${renderKpiCard({
                     label: t('adminDashboard.kpis.totalDepartments'),
                     value: departments.length,
-                    subtext: t('adminDashboard.kpis.activeCount', { count: departments.filter((d) => d.status === 'Active').length }),
+                    subtext: t('adminDashboard.kpis.activeCount', { count: departments.filter(
+                        /* Compte les départements au statut actif. */
+                        (d) => d.status === 'Active').length }),
                     iconName: 'building-2',
                     accentClass: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
                     animate: shouldAnimate,
@@ -225,7 +238,9 @@ function renderDashboard() {
                     </div>
                     ${pendingLeaves.length ? `
                         <div class="divide-y divide-slate-100 dark:divide-slate-800">
-                            ${pendingLeaves.slice(0, 4).map((lv) => `
+                            ${pendingLeaves.slice(0, 4).map(
+                                /* Affiche un congé en attente avec ses boutons d'action. */
+                                (lv) => `
                                 <div class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                                     <div class="flex min-w-0 items-center gap-3">
                                         ${renderAvatar({ firstName: lv.firstName, lastName: lv.lastName, photo: lv.employeePhoto }, 'h-9 w-9 text-xs')}
@@ -287,7 +302,9 @@ function renderDashboard() {
                     </div>
                     ${recentEmployees.length ? `
                         <div class="divide-y divide-slate-100 dark:divide-slate-800">
-                            ${recentEmployees.map((emp) => `
+                            ${recentEmployees.map(
+                                /* Affiche un employé récemment recruté et son profil. */
+                                (emp) => `
                                 <a href="employee-details.html?id=${encodeURIComponent(emp.id)}" class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 hover:opacity-85">
                                     <div class="flex min-w-0 items-center gap-3">
                                         ${renderAvatar(emp, 'h-8 w-8 text-xs')}
@@ -314,7 +331,9 @@ function renderDashboard() {
                     </div>
                     ${activities.length ? `
                         <div class="space-y-3">
-                            ${activities.slice(0, 6).map((act) => `
+                            ${activities.slice(0, 6).map(
+                                /* Affiche une activité récente avec sa date et son type. */
+                                (act) => `
                                 <div class="flex items-start gap-3 text-xs">
                                     <span class="mt-1 h-2 w-2 shrink-0 rounded-full ${
                                         act.type === 'success' ? 'bg-emerald-500'
@@ -340,7 +359,9 @@ function renderDashboard() {
 
     // Animate KPI counters once when the dashboard loads for the first time.
     if (shouldAnimate) {
-        content.querySelectorAll('[data-kpi-counter]').forEach((el) => {
+        content.querySelectorAll('[data-kpi-counter]').forEach(
+            // Anime chaque compteur d'indicateur du tableau de bord.
+            (el) => {
             animateCounter(el, el.getAttribute('data-kpi-counter'), { duration: 1000 });
         });
         hasAnimatedDashboard = true;
@@ -349,18 +370,30 @@ function renderDashboard() {
     // Render all 4 charts dynamically.
     renderDonutChart(
         document.getElementById('chart-dept-dist'),
-        departments.map((d) => ({ label: d.name, value: d.employeeCount })),
+        departments.map(
+            /* Convertit un département au format attendu par le graphique. */
+            (d) => ({ label: d.name, value: d.employeeCount })),
         { centerLabel: t('adminDashboard.charts.employeesCenter'), emptyMessage: t('adminDashboard.charts.emptyDept'), animate: shouldAnimate }
     );
 
     renderDonutChart(
         document.getElementById('chart-attendance-stats'),
         [
-            { label: translateStatus('Present'), value: allAttendance.filter((r) => r.status === 'Present').length, color: '#10b981' },
-            { label: translateStatus('Late'), value: allAttendance.filter((r) => r.status === 'Late').length, color: '#f59e0b' },
-            { label: translateStatus('Half-day'), value: allAttendance.filter((r) => r.status === 'Half-day').length, color: '#3b82f6' },
-            { label: translateStatus('On Leave'), value: allAttendance.filter((r) => r.status === 'On Leave').length, color: '#6366f1' },
-            { label: translateStatus('Absent'), value: allAttendance.filter((r) => r.status === 'Absent').length, color: '#ef4444' },
+            { label: translateStatus('Present'), value: allAttendance.filter(
+                /* Compte les pointages avec le statut présent. */
+                (r) => r.status === 'Present').length, color: '#10b981' },
+            { label: translateStatus('Late'), value: allAttendance.filter(
+                /* Compte les pointages avec le statut en retard. */
+                (r) => r.status === 'Late').length, color: '#f59e0b' },
+            { label: translateStatus('Half-day'), value: allAttendance.filter(
+                /* Compte les pointages correspondant à une demi-journée. */
+                (r) => r.status === 'Half-day').length, color: '#3b82f6' },
+            { label: translateStatus('On Leave'), value: allAttendance.filter(
+                /* Compte les pointages indiquant un congé. */
+                (r) => r.status === 'On Leave').length, color: '#6366f1' },
+            { label: translateStatus('Absent'), value: allAttendance.filter(
+                /* Compte les pointages indiquant une absence. */
+                (r) => r.status === 'Absent').length, color: '#ef4444' },
         ],
         { centerLabel: t('adminDashboard.charts.recordsCenter'), emptyMessage: t('adminDashboard.charts.emptyAtt'), animate: shouldAnimate }
     );
@@ -373,22 +406,32 @@ function renderDashboard() {
 
     renderHorizontalBars(
         document.getElementById('chart-leave-stats'),
-        Object.entries(leaveStats.byType).map(([type, value]) => ({ label: translateLeaveType(type), value })),
+        Object.entries(leaveStats.byType).map(
+            /* Traduit chaque type de congé pour l'afficher dans le graphique. */
+            ([type, value]) => ({ label: translateLeaveType(type), value })),
         { emptyMessage: t('adminDashboard.charts.emptyLeaves'), animate: shouldAnimate }
     );
 
     // Quick approve/reject actions on dashboard
     const reviewer = pageContext?.settings?.adminProfile?.displayName || pageContext?.user?.name || 'Administrator';
-    const pendingLeaveMap = new Map(pendingLeaves.map((l) => [l.id, l]));
+    const pendingLeaveMap = new Map(pendingLeaves.map(
+        /* Associe chaque identifiant de congé à sa demande. */
+        (l) => [l.id, l]));
 
-    content.querySelectorAll('[data-dash-approve]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    content.querySelectorAll('[data-dash-approve]').forEach(
+        // Relie chaque bouton d'approbation à la demande correspondante.
+        (btn) => {
+        btn.addEventListener('click',
+            // Ouvre la résolution de conflit puis actualise le tableau de bord.
+            () => {
             const lv = pendingLeaveMap.get(btn.getAttribute('data-dash-approve'));
             if (!lv) return;
             approveLeaveWithConflictPrompt({
                 leave: lv,
                 reviewerName: reviewer,
-                onSuccess: () => {
+                onSuccess:
+                    // Rafraîchit la navigation et les indicateurs après l'approbation.
+                    () => {
                     pageContext?.refreshShell?.();
                     renderDashboard();
                 },
@@ -396,8 +439,12 @@ function renderDashboard() {
         });
     });
 
-    content.querySelectorAll('[data-dash-reject]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    content.querySelectorAll('[data-dash-reject]').forEach(
+        // Relie chaque bouton de refus à la demande correspondante.
+        (btn) => {
+        btn.addEventListener('click',
+            // Refuse le congé puis actualise les indicateurs affichés.
+            () => {
             try {
                 const id = btn.getAttribute('data-dash-reject');
                 reviewLeaveRequest(id, 'Rejected', '', reviewer);
@@ -415,7 +462,9 @@ initAdminPage({
     activePage: 'dashboard',
     titleKey: 'nav.dashboard',
     breadcrumbs: [{ labelKey: 'nav.dashboard' }],
-    renderContent: (ctx) => {
+    renderContent:
+        // Mémorise le contexte de page et affiche le tableau de bord.
+        (ctx) => {
         pageContext = ctx;
         renderDashboard();
     },

@@ -4,6 +4,7 @@ import { showSkeleton, showSkeletonError } from '../../utils/skeleton.js';
 const status = document.getElementById('auth-status');
 showSkeleton(status, 'redirect');
 
+// Vérifie le rôle administrateur et redirige vers le tableau de bord.
 // Verifies the administrator session and redirects to the dashboard.
 async function redirectAdmin() {
     showSkeleton(status, 'redirect');

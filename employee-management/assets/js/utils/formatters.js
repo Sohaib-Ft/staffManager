@@ -1,12 +1,14 @@
 import { getIntlLocale, t, translateStatus } from '../i18n/index.js';
 import { escapeHtml } from './helpers.js';
 
+// Formate un nombre selon la locale active et les options Intl fournies.
 export function formatNumber(value, options = {}) {
     const num = Number(value);
     if (!Number.isFinite(num)) return String(value ?? '0');
     return new Intl.NumberFormat(getIntlLocale(), options).format(num);
 }
 
+// Formate une date ISO en date lisible selon la langue active.
 export function formatDate(isoString) {
     if (!isoString) return '—';
     const parts = String(isoString).slice(0, 10).split('-').map(Number);
@@ -19,6 +21,7 @@ export function formatDate(isoString) {
     }).format(date);
 }
 
+// Formate un mois ISO (AAAA-MM) en nom de mois complet suivi de l'année.
 export function formatMonthYear(isoMonth) {
     if (!isoMonth) return '—';
     const [y, m] = String(isoMonth).split('-').map(Number);
@@ -27,6 +30,7 @@ export function formatMonthYear(isoMonth) {
     return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
+// Formate un montant numérique en dollars américains sans décimales.
 export function formatCurrency(amount) {
     const num = Number(amount);
     if (Number.isNaN(num)) {
@@ -43,6 +47,7 @@ export function formatCurrency(amount) {
     }).format(num);
 }
 
+// Convertit un nombre d'heures décimal en texte lisible de type "8h 30m".
 export function formatHours(hours) {
     const num = Number(hours);
     if (Number.isNaN(num) || num <= 0) return '0h';
@@ -52,6 +57,7 @@ export function formatHours(hours) {
     return `${formatNumber(whole)}h ${formatNumber(mins)}m`;
 }
 
+// Convertit un nombre d'heures décimal en format horloge "HH:MM".
 export function formatHoursClock(hours) {
     if (hours === null || hours === undefined) return '—';
     const num = Number(hours);
@@ -60,6 +66,7 @@ export function formatHoursClock(hours) {
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+// Retourne le libellé d'écart d'heures (restantes, supplémentaires ou complètes).
 export function formatWorkBalance(summary) {
     if (summary.state === 'incomplete') return t('attendance.hoursIncomplete');
     if (summary.state === 'not-working') return '—';
@@ -70,6 +77,7 @@ export function formatWorkBalance(summary) {
         : t('attendance.hoursRemaining', { hours });
 }
 
+// Formate un horodatage ISO en durée relative par rapport à maintenant.
 export function formatRelativeTime(isoTimestamp) {
     if (!isoTimestamp) return '';
     const date = new Date(isoTimestamp);
@@ -103,6 +111,7 @@ const BADGE_VARIANTS = {
     Intern: 'bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
 };
 
+// Génère le badge HTML coloré correspondant à un statut traduit.
 export function renderStatusBadge(status) {
     const style = BADGE_VARIANTS[status] || 'bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700';
     return `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${style}">${escapeHtml(translateStatus(status))}</span>`;

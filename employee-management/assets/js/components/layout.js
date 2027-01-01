@@ -11,30 +11,36 @@ import { toastError } from './notification.js';
 import { mountGlobalSearch } from './search.js';
 import { renderSidebar } from './sidebar.js';
 
+// Choisit le titre fourni ou traduit sa clé avant l'affichage.
 function resolveTitle(title, titleKey) {
     if (titleKey) return t(titleKey);
     return typeof title === 'function' ? title() : title;
 }
 
+// Traduit les libellés des éléments du fil d'Ariane.
 function resolveBreadcrumbs(breadcrumbs = []) {
-    return breadcrumbs.map((b) => ({
+    return breadcrumbs.map(
+        // Remplace le libellé de chaque élément par sa traduction si une clé existe.
+        (b) => ({
         ...b,
         label: b.labelKey ? t(b.labelKey) : (typeof b.label === 'function' ? b.label() : b.label),
     }));
 }
 
+// Met à jour le titre de l'onglet avec le nom de l'application.
 function updateDocumentTitle(title, settings) {
     const appName = settings?.appName || t('app.name');
     document.title = `${title} | ${appName}`;
 }
 
+// Récupère le terme de recherche du champ ou de l'adresse courante.
 function getCurrentSearchValue() {
     const input = document.getElementById('global-search-input');
     if (input) return input.value;
     return new URLSearchParams(window.location.search).get('q')?.trim() || '';
 }
 
-// Initializes a protected administration page, showing its shell immediately with skeletons.
+// Prépare la page d'administration protégée, affiche son cadre puis charge son contenu.
 export async function initAdminPage({
     activePage,
     title,
@@ -51,6 +57,7 @@ export async function initAdminPage({
     const content = document.getElementById('page-content');
     showSkeleton(content, skeleton || 'generic');
 
+    // Affiche la navigation avec les préférences et l'utilisateur courants.
     const mountShell = (currentSettings = getSettings(), currentUser = null) => {
         const searchValue = getCurrentSearchValue();
         const resolvedTitle = resolveTitle(title, titleKey);
@@ -78,18 +85,24 @@ export async function initAdminPage({
 
         if (shell) shell.classList.remove('hidden');
 
-        const onSubmit = typeof onSearch === 'function' ? null : (query) => {
+        const onSubmit = typeof onSearch === 'function' ? null : (
+            // Ouvre la page des employés avec le terme recherché.
+            (query) => {
             window.location.assign(`employees.html?q=${encodeURIComponent(query)}`);
-        };
+        });
         mountGlobalSearch({ onSearch, onSubmit });
-        bindShellEvents({ refreshShell: () => mountShell(getSettings(), currentUser) });
+        bindShellEvents({ refreshShell:
+            // Réaffiche le cadre après un changement de préférence.
+            () => mountShell(getSettings(), currentUser) });
     };
 
     mountShell(settings, null);
 
     let activeContext = null;
 
-    onLanguageChange(() => {
+    onLanguageChange(
+        // Actualise les libellés et le contenu lorsque la langue change.
+        () => {
         if (!activeContext) return;
         activeContext.settings = getSettings();
         mountShell(activeContext.settings, activeContext.user);
@@ -98,6 +111,7 @@ export async function initAdminPage({
         }
     });
 
+    // Vérifie le rôle, prépare les données et affiche le contenu d'administration.
     const startView = async ({ resetSkeleton = true } = {}) => {
         if (resetSkeleton) showSkeleton(content, skeleton || 'generic');
 
@@ -113,7 +127,9 @@ export async function initAdminPage({
             activeContext = {
                 user,
                 settings: getSettings(),
-                refreshShell: () => mountShell(getSettings(), user),
+                refreshShell:
+                    // Réaffiche la navigation avec les réglages actuels de l'administrateur.
+                    () => mountShell(getSettings(), user),
             };
 
             await waitForSkeleton(content);
@@ -127,7 +143,9 @@ export async function initAdminPage({
             console.error('Unable to load administrator page.', error);
             showSkeletonError(content, {
                 message: error.message || t('errors.authReachFailed'),
-                onRetry: () => startView(),
+                onRetry:
+                    // Relance le chargement après une erreur.
+                    () => startView(),
             });
             return null;
         }
@@ -137,8 +155,8 @@ export async function initAdminPage({
 }
 
 /**
- * Initializes a protected Employee Self-Service page with strict authUserId isolation.
- * Never loads another employee's profile or exposes Admin navigation.
+ * Prépare l'espace personnel protégé en limitant les données au compte employé connecté.
+ * N'affiche ni profil tiers ni navigation d'administration.
  */
 export async function initEmployeePage({
     activePage,
@@ -156,6 +174,7 @@ export async function initEmployeePage({
     const content = document.getElementById('page-content');
     showSkeleton(content, skeleton || 'generic');
 
+    // Affiche la navigation employé avec le profil et les préférences courants.
     const mountShell = (currentSettings = getSettings(), currentUser = null, currentEmployee = null) => {
         const searchValue = getCurrentSearchValue();
         const resolvedTitle = resolveTitle(title, titleKey);
@@ -190,11 +209,15 @@ export async function initEmployeePage({
 
         if (shell) shell.classList.remove('hidden');
 
-        const onSubmit = typeof onSearch === 'function' ? null : (query) => {
+        const onSubmit = typeof onSearch === 'function' ? null : (
+            // Ouvre la page des congés avec le terme recherché.
+            (query) => {
             window.location.assign(`leaves.html?q=${encodeURIComponent(query)}`);
-        };
+        });
         mountGlobalSearch({ onSearch, onSubmit });
-        bindShellEvents({ refreshShell: () => mountShell(getSettings(), currentUser, getEmployeeByAuthUserId(currentUser?.id)) });
+        bindShellEvents({ refreshShell:
+            // Réaffiche la navigation et recharge le profil employé courant.
+            () => mountShell(getSettings(), currentUser, getEmployeeByAuthUserId(currentUser?.id)) });
     };
 
     mountShell(settings, null, null);
@@ -203,7 +226,9 @@ export async function initEmployeePage({
     let activeEmployee = null;
     let activeContext = null;
 
-    onLanguageChange(() => {
+    onLanguageChange(
+        // Recharge le profil et les libellés après un changement de langue.
+        () => {
         if (!activeUser) return;
         const freshEmployee = getEmployeeByAuthUserId(activeUser.id);
         mountShell(getSettings(), activeUser, freshEmployee);
@@ -218,6 +243,7 @@ export async function initEmployeePage({
         }
     });
 
+    // Vérifie le rôle employé et charge uniquement son propre dossier.
     const startView = async ({ resetSkeleton = true } = {}) => {
         if (resetSkeleton) showSkeleton(content, skeleton || 'generic');
 
@@ -246,9 +272,13 @@ export async function initEmployeePage({
             activeContext = {
                 user,
                 employee: activeEmployee,
-                getEmployee: () => getEmployeeByAuthUserId(user.id),
+                getEmployee:
+                    // Récupère à nouveau le dossier lié à ce compte authentifié.
+                    () => getEmployeeByAuthUserId(user.id),
                 settings: getSettings(),
-                refreshShell: () => mountShell(getSettings(), user, getEmployeeByAuthUserId(user.id)),
+                refreshShell:
+                    // Réaffiche la navigation avec les paramètres et le dossier les plus récents.
+                    () => mountShell(getSettings(), user, getEmployeeByAuthUserId(user.id)),
             };
 
             if (typeof renderContent === 'function') {
@@ -260,7 +290,9 @@ export async function initEmployeePage({
             console.error('Unable to load employee page.', error);
             showSkeletonError(content, {
                 message: error.message || t('errors.authReachFailed'),
-                onRetry: () => startView(),
+                onRetry:
+                    // Relance le chargement de l'espace employé après une erreur.
+                    () => startView(),
             });
             return null;
         }
@@ -269,6 +301,7 @@ export async function initEmployeePage({
     return startView({ resetSkeleton: false });
 }
 
+// Affiche un message d'aide lorsqu'aucun dossier employé n'est lié au compte.
 function renderUnlinkedAccountState(container, user) {
     if (!container) return;
     const safeEmail = user?.email ? escapeHtml(user.email) : escapeHtml(t('nav.employee'));
@@ -299,7 +332,9 @@ function renderUnlinkedAccountState(container, user) {
         </section>
     `;
 
-    container.querySelector('[data-unlinked-logout]')?.addEventListener('click', async () => {
+    container.querySelector('[data-unlinked-logout]')?.addEventListener('click',
+        // Déconnecte l'utilisateur qui ne possède pas de dossier employé associé.
+        async () => {
         try {
             await logoutAndRedirect();
         } catch (err) {
@@ -310,16 +345,18 @@ function renderUnlinkedAccountState(container, user) {
 
 let outsideClickBound = false;
 
-// Connects sidebar, theme, language selector, dropdown, and logout controls in the shared shell.
+// Relie les contrôles de navigation, de thème, de langue, de menus et de déconnexion.
 function bindShellEvents({ refreshShell }) {
     const sidebar = document.getElementById('admin-sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
 
+    // Ferme la barre latérale sur les petits écrans.
     const closeMobileSidebar = () => {
         sidebar?.classList.add('is-mobile-closed');
         backdrop?.classList.add('hidden');
     };
 
+    // Ouvre la barre latérale sur les petits écrans.
     const openMobileSidebar = () => {
         sidebar?.classList.remove('is-mobile-closed');
         backdrop?.classList.remove('hidden');
@@ -329,12 +366,16 @@ function bindShellEvents({ refreshShell }) {
     document.getElementById('sidebar-mobile-close')?.addEventListener('click', closeMobileSidebar);
     backdrop?.addEventListener('click', closeMobileSidebar);
 
-    document.getElementById('sidebar-collapse-btn')?.addEventListener('click', () => {
+    document.getElementById('sidebar-collapse-btn')?.addEventListener('click',
+        // Inverse l'état réduit de la barre latérale puis rafraîchit le cadre.
+        () => {
         toggleSidebarCollapsed();
         refreshShell();
     });
 
-    document.getElementById('theme-toggle-btn')?.addEventListener('click', () => {
+    document.getElementById('theme-toggle-btn')?.addEventListener('click',
+        // Change le thème, actualise le cadre et signale le changement.
+        () => {
         toggleTheme();
         refreshShell();
         window.dispatchEvent(new CustomEvent('ems:theme-changed'));
@@ -347,6 +388,7 @@ function bindShellEvents({ refreshShell }) {
     const profileBtn = document.getElementById('profile-toggle-btn');
     const profileMenu = document.getElementById('profile-menu');
 
+    // Ferme les menus de langue, de notifications et de profil.
     const closeAllMenus = () => {
         langMenu?.classList.add('hidden');
         langBtn?.setAttribute('aria-expanded', 'false');
@@ -356,7 +398,9 @@ function bindShellEvents({ refreshShell }) {
         profileBtn?.setAttribute('aria-expanded', 'false');
     };
 
-    langBtn?.addEventListener('click', (e) => {
+    langBtn?.addEventListener('click',
+        // Bascule le menu des langues sans déclencher le clic extérieur.
+        (e) => {
         e.stopPropagation();
         const willOpen = langMenu?.classList.contains('hidden');
         closeAllMenus();
@@ -366,8 +410,12 @@ function bindShellEvents({ refreshShell }) {
         }
     });
 
-    document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+    document.querySelectorAll('[data-lang-choice]').forEach(
+        // Relie chaque choix de langue à son changement d'interface.
+        (btn) => {
+        btn.addEventListener('click',
+            // Applique la langue sélectionnée et ferme les menus ouverts.
+            async () => {
             const nextLang = btn.getAttribute('data-lang-choice');
             closeAllMenus();
             if (nextLang) {
@@ -376,7 +424,9 @@ function bindShellEvents({ refreshShell }) {
         });
     });
 
-    notifBtn?.addEventListener('click', (e) => {
+    notifBtn?.addEventListener('click',
+        // Bascule le menu des notifications sans déclencher le clic extérieur.
+        (e) => {
         e.stopPropagation();
         const willOpen = notifMenu?.classList.contains('hidden');
         closeAllMenus();
@@ -386,7 +436,9 @@ function bindShellEvents({ refreshShell }) {
         }
     });
 
-    profileBtn?.addEventListener('click', (e) => {
+    profileBtn?.addEventListener('click',
+        // Bascule le menu du profil sans déclencher le clic extérieur.
+        (e) => {
         e.stopPropagation();
         const willOpen = profileMenu?.classList.contains('hidden');
         closeAllMenus();
@@ -398,7 +450,9 @@ function bindShellEvents({ refreshShell }) {
 
     if (!outsideClickBound) {
         outsideClickBound = true;
-        document.addEventListener('click', (e) => {
+        document.addEventListener('click',
+            // Ferme les menus lorsqu'un clic survient en dehors de leurs zones.
+            (e) => {
             if (
                 !e.target.closest('#language-dropdown-wrap')
                 && !e.target.closest('#notifications-dropdown-wrap')
@@ -414,8 +468,12 @@ function bindShellEvents({ refreshShell }) {
         });
     }
 
-    document.querySelectorAll('[data-action="logout"]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+    document.querySelectorAll('[data-action="logout"]').forEach(
+        // Relie chaque bouton de déconnexion à la fermeture de session.
+        (btn) => {
+        btn.addEventListener('click',
+            // Désactive le bouton durant la déconnexion et signale toute erreur.
+            async () => {
             btn.disabled = true;
             try {
                 await logoutAndRedirect();

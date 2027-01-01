@@ -9,14 +9,17 @@ export const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Intern']
 export const EMPLOYMENT_STATUSES = ['Active', 'Inactive', 'On Leave', 'Terminated'];
 export const GENDERS = ['Female', 'Male', 'Non-binary', 'Prefer not to say'];
 
+// Retourne tous les employés enregistrés dans le stockage local.
 export function getAllEmployees() {
     return readCollection(STORAGE_KEYS.EMPLOYEES);
 }
 
+// Recherche un employé par son identifiant métier ou renvoie null.
 export function getEmployeeById(id) {
     return getAllEmployees().find((emp) => emp.id === id) || null;
 }
 
+// Retrouve l'employé lié à un identifiant de compte d'authentification Laravel.
 export function getEmployeeByAuthUserId(authUserId) {
     const numericId = Number(authUserId);
     if (!Number.isInteger(numericId) || numericId <= 0) {
@@ -27,6 +30,7 @@ export function getEmployeeByAuthUserId(authUserId) {
     ) || null;
 }
 
+// Enrichit un objet employé avec son nom complet et le nom de son département.
 export function getEmployeeWithDepartment(employee) {
     if (!employee) return null;
     const departments = readCollection(STORAGE_KEYS.DEPARTMENTS);
@@ -38,6 +42,7 @@ export function getEmployeeWithDepartment(employee) {
     };
 }
 
+// Retourne tous les employés enrichis avec leur nom complet et leur département.
 export function getEmployeesEnriched() {
     const employees = getAllEmployees();
     const departments = readCollection(STORAGE_KEYS.DEPARTMENTS);
@@ -50,6 +55,7 @@ export function getEmployeesEnriched() {
     }));
 }
 
+// Analyse et valide un identifiant utilisateur d'authentification sous forme d'entier positif.
 function parseAuthUserId(value) {
     if (value === undefined || value === null || value === '') {
         return null;
@@ -61,6 +67,7 @@ function parseAuthUserId(value) {
     return parsed;
 }
 
+// Valide les données d'un employé ainsi que l'unicité de son e-mail et de son compte lié.
 export function validateEmployeePayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
         { field: 'firstName', label: t('employees.modal.firstName'), value: payload.firstName, checks: [Rules.required] },
@@ -111,6 +118,7 @@ export function validateEmployeePayload(payload, editingId = null) {
     };
 }
 
+// Nettoie et normalise les champs d'un employé avant sa sauvegarde.
 function normalizeEmployeeFields(payload) {
     const authUserId = parseAuthUserId(payload.authUserId);
 
@@ -138,6 +146,7 @@ function normalizeEmployeeFields(payload) {
     };
 }
 
+// Crée un nouvel employé validé, vérifie son écriture et journalise son ajout.
 export function createEmployee(payload) {
     const validation = validateEmployeePayload(payload);
     if (!validation.valid) {
@@ -169,6 +178,7 @@ export function createEmployee(payload) {
     return verified;
 }
 
+// Met à jour la fiche d'un employé existant en conservant son lien d'authentification.
 export function updateEmployee(id, payload) {
     const employees = getAllEmployees();
     const index = employees.findIndex((emp) => emp.id === id);
@@ -209,6 +219,7 @@ export function updateEmployee(id, payload) {
     return updated;
 }
 
+// Met à jour uniquement les coordonnées personnelles modifiables par l'employé lui-même.
 /**
  * Updates only explicitly permitted self-service personal contact preferences
  * for the authenticated employee. Restricted HR fields are never modified here.
@@ -265,6 +276,7 @@ export function updateEmployeeOwnPreferences(employeeId, payload = {}) {
     return updated;
 }
 
+// Associe un compte d'authentification Laravel à un employé sans doublon de liaison.
 export function linkEmployeeAuthAccount(employeeId, authUserId) {
     const employees = getAllEmployees();
     const index = employees.findIndex((emp) => emp.id === employeeId);
@@ -299,6 +311,7 @@ export function linkEmployeeAuthAccount(employeeId, authUserId) {
     return next[index];
 }
 
+// Supprime un employé ainsi que ses pointages, congés et mandats de responsable associés.
 export function deleteEmployee(id) {
     const employees = getAllEmployees();
     const target = employees.find((emp) => emp.id === id);
@@ -328,6 +341,7 @@ export function deleteEmployee(id) {
     });
 }
 
+// Exporte la liste des employés fournie au format CSV téléchargeable.
 export function exportEmployeesToCsv(employees = getEmployeesEnriched()) {
     const headers = [
         'Employee ID',

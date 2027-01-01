@@ -11,17 +11,20 @@ const submitBtn = document.getElementById('submit-btn');
 const logoutBtn = document.getElementById('logout-btn');
 const toggleCheckbox = document.getElementById('toggle-passwords');
 
+// Affiche un message d'erreur dans le bandeau prévu à cet effet.
 function showError(message) {
     errorBox.textContent = message;
     errorBox.classList.remove('hidden');
 }
 
+// Efface les messages d'erreur généraux et ceux des champs du formulaire.
 function clearErrors() {
     errorBox.classList.add('hidden');
     errorBox.textContent = '';
     applyFormErrors(form, {});
 }
 
+// Vérifie la session en attente de changement de mot de passe et affiche le formulaire.
 async function init() {
     try {
         const user = await requirePasswordChangePending();
@@ -35,7 +38,9 @@ async function init() {
     }
 }
 
-toggleCheckbox?.addEventListener('change', () => {
+toggleCheckbox?.addEventListener('change',
+    // Affiche ou masque en clair les trois champs de mot de passe.
+    () => {
     const type = toggleCheckbox.checked ? 'text' : 'password';
     for (const id of ['current_password', 'password', 'password_confirmation']) {
         const input = document.getElementById(id);
@@ -43,7 +48,9 @@ toggleCheckbox?.addEventListener('change', () => {
     }
 });
 
-logoutBtn?.addEventListener('click', async () => {
+logoutBtn?.addEventListener('click',
+    // Déconnecte l'utilisateur lorsqu'il clique sur le bouton de déconnexion.
+    async () => {
     logoutBtn.disabled = true;
     try {
         await logoutAndRedirect();
@@ -53,7 +60,9 @@ logoutBtn?.addEventListener('click', async () => {
     }
 });
 
-form?.addEventListener('submit', async (event) => {
+form?.addEventListener('submit',
+    // Valide les mots de passe saisis puis envoie la mise à jour à l'API.
+    async (event) => {
     event.preventDefault();
     clearErrors();
 

@@ -15,7 +15,7 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token'];
 
-    // Définit les conversions des attributs du modèle.
+    // Convertit les attributs du modèle vers leurs types PHP attendus.
     protected function casts(): array
     {
         return [

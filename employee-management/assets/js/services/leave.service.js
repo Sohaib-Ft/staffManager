@@ -11,10 +11,12 @@ export const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected'];
 
 const CONFLICTING_ATTENDANCE_STATUSES = new Set(['Present', 'Late', 'Half-day']);
 
+// Retourne la liste brute de toutes les demandes de congé enregistrées.
 export function getAllLeaves() {
     return readCollection(STORAGE_KEYS.LEAVES);
 }
 
+// Retourne toutes les demandes de congé triées et enrichies avec les informations de l'employé.
 export function getLeavesEnriched() {
     const leaves = getAllLeaves();
     const employees = readCollection(STORAGE_KEYS.EMPLOYEES);
@@ -38,6 +40,7 @@ export function getLeavesEnriched() {
         .sort((a, b) => String(b.requestDate).localeCompare(String(a.requestDate)) || String(b.id).localeCompare(String(a.id)));
 }
 
+// Recherche un congé déjà approuvé qui chevauche une période pour un même employé.
 export function hasOverlappingApprovedLeave(employeeId, startDate, endDate, excludeLeaveId = null) {
     return getAllLeaves().find((lv) => (
         lv.id !== excludeLeaveId
@@ -47,6 +50,7 @@ export function hasOverlappingApprovedLeave(employeeId, startDate, endDate, excl
     )) || null;
 }
 
+// Valide les champs d'une demande de congé, l'ordre des dates et l'absence de chevauchement.
 export function validateLeavePayload(payload, editingId = null) {
     const { valid, errors } = validateFields([
         { field: 'employeeId', label: t('leaves.employee'), value: payload.employeeId, checks: [Rules.required] },
@@ -73,6 +77,7 @@ export function validateLeavePayload(payload, editingId = null) {
     };
 }
 
+// Enregistre une nouvelle demande de congé en statut en attente et journalise sa création.
 export function createLeaveRequest(payload) {
     const validation = validateLeavePayload(payload);
     if (!validation.valid) {
@@ -114,6 +119,7 @@ export function createLeaveRequest(payload) {
     return record;
 }
 
+// Détecte les pointages de travail ou autres congés qui entrent en conflit avec un congé.
 /**
  * Inspects existing attendance records across a leave's inclusive date range
  * and returns any Present, Late, Half-day, or foreign On Leave conflicts.
@@ -156,6 +162,7 @@ export function inspectLeaveAttendanceConflicts(leave) {
     return conflicts.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// Synchronise tous les jours d'un congé approuvé dans les présences selon la stratégie de conflit choisie.
 /**
  * Synchronizes an Approved leave's full inclusive date range with `ems_attendance`.
  * Never silently overwrites Present, Late, or Half-day attendance.
@@ -352,6 +359,7 @@ export function syncApprovedLeaveWithAttendance(
     };
 }
 
+// Annule ou restaure les pointages générés par un congé lorsqu'il est rejeté ou modifié.
 /**
  * Safely reconciles (reverts or removes) attendance records linked exclusively to `leave.id`.
  * Never removes independently recorded attendance or records belonging to another leave.
@@ -414,6 +422,7 @@ export function reconcileLeaveAttendance(leave, { actor = 'Administrator' } = {}
     return { revertedCount, removedCount };
 }
 
+// Modifie les dates d'un congé approuvé et réajuste les présences liées avec retour arrière en cas d'erreur.
 /**
  * Reconciles attendance when an approved leave's date range is modified.
  */
@@ -486,6 +495,7 @@ export function updateApprovedLeaveDates(leaveId, newStartDate, newEndDate, { co
     }
 }
 
+// Approuve une demande de congé et synchronise les présences avec annulation en cas d'échec.
 /**
  * Approves a leave request and synchronizes all covered dates into `ems_attendance`
  * as `On Leave`. Performs conflict detection before committing and rolls back `ems_leaves`
@@ -568,6 +578,7 @@ export function approveLeaveAndSyncAttendance(
     return { leave: updated, sync, alreadyApproved: false };
 }
 
+// Applique une décision d'approbation ou de rejet sur un congé et met à jour les présences.
 export function reviewLeaveRequest(id, status, reviewNote = '', reviewerName = 'Administrator', options = {}) {
     if (status === 'Approved') {
         const result = approveLeaveAndSyncAttendance(id, {
@@ -623,6 +634,7 @@ export function reviewLeaveRequest(id, status, reviewNote = '', reviewerName = '
     return updated;
 }
 
+// Calcule les statistiques globales des congés par statut, jours approuvés et type.
 export function getLeaveStatistics() {
     const leaves = getAllLeaves();
     const stats = {
@@ -656,6 +668,7 @@ export function getLeaveStatistics() {
     return stats;
 }
 
+// Exporte les demandes de congé fournies au format CSV téléchargeable.
 export function exportLeavesToCsv(leaves = getLeavesEnriched()) {
     const headers = [
         'Leave ID',
@@ -692,6 +705,7 @@ export function exportLeavesToCsv(leaves = getLeavesEnriched()) {
     toCsvAndDownload(`leaves-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
 }
 
+// Retourne toutes les demandes de congé d'un employé triées par date de demande décroissante.
 export function getEmployeeLeaves(employeeId) {
     if (!employeeId) return [];
     return getAllLeaves()
@@ -699,6 +713,7 @@ export function getEmployeeLeaves(employeeId) {
         .sort((a, b) => String(b.requestDate).localeCompare(String(a.requestDate)) || String(b.id).localeCompare(String(a.id)));
 }
 
+// Calcule les statistiques de congés propres à un employé donné.
 export function getEmployeeLeaveStatistics(employeeId, leaves = getEmployeeLeaves(employeeId)) {
     const stats = {
         total: leaves.length,
@@ -731,6 +746,7 @@ export function getEmployeeLeaveStatistics(employeeId, leaves = getEmployeeLeave
     return stats;
 }
 
+// Permet à un employé d'annuler sa propre demande de congé encore en attente.
 export function cancelPendingLeaveRequest(leaveId, employeeId) {
     const leaves = getAllLeaves();
     const target = leaves.find((lv) => lv.id === leaveId);
@@ -763,6 +779,7 @@ export function cancelPendingLeaveRequest(leaveId, employeeId) {
     return target;
 }
 
+// Exporte les demandes de congé d'un employé au format CSV téléchargeable.
 export function exportEmployeeLeavesToCsv(employee, leaves = getEmployeeLeaves(employee?.id)) {
     const headers = ['Leave ID', 'Leave Type', 'Start Date', 'End Date', 'Days', 'Reason', 'Submitted', 'Status', 'Review Note'];
     const rows = leaves.map((lv) => [

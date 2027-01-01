@@ -54,6 +54,7 @@ const ICON_PATHS = {
     'activity': '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
 };
 
+// Retourne le code SVG d'une icône Lucide intégrée à partir de son nom.
 export function icon(name, className = 'h-4 w-4') {
     const paths = ICON_PATHS[name] || ICON_PATHS['info'];
     return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;

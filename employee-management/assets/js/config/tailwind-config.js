@@ -1,3 +1,4 @@
+// Applique le thème, la langue et la configuration Tailwind avant le premier affichage de la page.
 // Synchronous pre-paint Tailwind, theme & language/RTL bootstrap to prevent flicker.
 (function () {
     try {

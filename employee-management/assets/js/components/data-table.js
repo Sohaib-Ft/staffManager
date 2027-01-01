@@ -3,6 +3,7 @@ import { formatNumber } from '../utils/formatters.js';
 import { escapeHtml } from '../utils/helpers.js';
 import { icon } from '../utils/icons.js';
 
+// Affiche un état vide avec icône, texte et éventuelle action.
 export function renderEmptyState({
     iconName = 'database',
     title = t('common.noRecordsFound'),
@@ -21,9 +22,7 @@ export function renderEmptyState({
     `;
 }
 
-/**
- * Renders a sortable, paginated data table inside a container element.
- */
+// Affiche un tableau triable et paginé dans le conteneur fourni.
 export function renderDataTable(container, {
     columns = [],
     rows = [],
@@ -50,7 +49,9 @@ export function renderDataTable(container, {
     const startIdx = (currentPage - 1) * pageSize + 1;
     const endIdx = Math.min(totalItems, currentPage * pageSize);
 
-    const headerHtml = columns.map((col) => {
+    const headerHtml = columns.map(
+        // Construit l'en-tête d'une colonne et son indicateur de tri éventuel.
+        (col) => {
         const alignClass = col.align === 'right' ? 'text-end' : 'text-start';
         const labelMarkup = typeof col.headerHtml === 'string' ? col.headerHtml : escapeHtml(col.label);
         if (!col.sortable) {
@@ -70,9 +71,13 @@ export function renderDataTable(container, {
         `;
     }).join('');
 
-    const bodyHtml = rows.map((row) => `
+    const bodyHtml = rows.map(
+        // Construit une ligne du tableau à partir des données d'un enregistrement.
+        (row) => `
         <tr class="group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-            ${columns.map((col) => {
+            ${columns.map(
+                // Rend la cellule de cette colonne avec son rendu personnalisé ou sa valeur échappée.
+                (col) => {
                 const alignClass = col.align === 'right' ? 'text-end' : 'text-start';
                 const content = typeof col.render === 'function' ? col.render(row) : escapeHtml(row[col.key] ?? '—');
                 return `<td class="px-4 py-3.5 text-sm text-slate-700 dark:text-slate-300 ${alignClass} ${col.cellClass || ''}">${content}</td>`;
@@ -98,7 +103,9 @@ export function renderDataTable(container, {
                     <label class="inline-flex items-center gap-1.5">
                         <span>${escapeHtml(t('common.rows'))}</span>
                         <select data-table-pagesize class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                            ${pageSizeOptions.map((size) => `<option value="${size}" ${size === pageSize ? 'selected' : ''}>${formatNumber(size)}</option>`).join('')}
+                            ${pageSizeOptions.map(
+                                // Génère une option de taille de page et sélectionne la valeur active.
+                                (size) => `<option value="${size}" ${size === pageSize ? 'selected' : ''}>${formatNumber(size)}</option>`).join('')}
                         </select>
                     </label>
                 ` : ''}
@@ -118,14 +125,22 @@ export function renderDataTable(container, {
     `;
 
     if (typeof onSort === 'function') {
-        container.querySelectorAll('[data-sort-key]').forEach((btn) => {
-            btn.addEventListener('click', () => onSort(btn.getAttribute('data-sort-key')));
+        container.querySelectorAll('[data-sort-key]').forEach(
+            // Relie chaque bouton d'en-tête au tri de sa colonne.
+            (btn) => {
+            btn.addEventListener('click',
+                // Transmet la clé de la colonne sélectionnée au gestionnaire de tri.
+                () => onSort(btn.getAttribute('data-sort-key')));
         });
     }
 
     if (typeof onPageChange === 'function') {
-        container.querySelectorAll('[data-page-btn]').forEach((btn) => {
-            btn.addEventListener('click', () => {
+        container.querySelectorAll('[data-page-btn]').forEach(
+            // Relie chaque bouton de pagination au changement de page.
+            (btn) => {
+            btn.addEventListener('click',
+                // Demande la page choisie seulement si elle reste dans les limites.
+                () => {
                 const next = Number.parseInt(btn.getAttribute('data-page-btn'), 10);
                 if (next >= 1 && next <= totalPages) onPageChange(next);
             });
@@ -133,7 +148,9 @@ export function renderDataTable(container, {
     }
 
     if (typeof onPageSizeChange === 'function') {
-        container.querySelector('[data-table-pagesize]')?.addEventListener('change', (e) => {
+        container.querySelector('[data-table-pagesize]')?.addEventListener('change',
+            // Transmet au gestionnaire le nombre de lignes sélectionné.
+            (e) => {
             onPageSizeChange(Number.parseInt(e.target.value, 10));
         });
     }

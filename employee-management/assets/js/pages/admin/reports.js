@@ -21,13 +21,15 @@ const state = {
     employeeId: '',
 };
 
-// Returns the report types whose titles match the current search.
+// Retourne les types de rapport dont le titre correspond à la recherche.
 function getMatchingReportTypes(query) {
     const normalizedQuery = normalizeSearchText(query);
-    return getReportTypes().filter((type) => normalizeSearchText(type.label).includes(normalizedQuery));
+    return getReportTypes().filter(
+        /* Garde les rapports dont le titre contient le texte recherché. */
+        (type) => normalizeSearchText(type.label).includes(normalizedQuery));
 }
 
-// Renders the selected report and filters available report types by title.
+// Affiche le rapport sélectionné avec ses filtres, indicateurs et graphiques.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content) return;
@@ -47,7 +49,9 @@ function renderPage() {
         return;
     }
 
-    if (state.search && !matchingReportTypes.some((type) => type.id === state.reportType)) {
+    if (state.search && !matchingReportTypes.some(
+        /* Vérifie si le rapport courant correspond encore au terme recherché. */
+        (type) => type.id === state.reportType)) {
         state.reportType = matchingReportTypes[0].id;
     }
 
@@ -59,7 +63,9 @@ function renderPage() {
         departmentId: state.departmentId,
         employeeId: state.employeeId,
     });
-    const activeMeta = allTypes.find((r) => r.id === state.reportType) || allTypes[0];
+    const activeMeta = allTypes.find(
+        /* Récupère les métadonnées du rapport affiché. */
+        (r) => r.id === state.reportType) || allTypes[0];
     const companyName = pageContext?.settings?.companyName || t('app.name');
     const currencyCols = new Set(report.currencyColumns || []);
 
@@ -93,7 +99,9 @@ function renderPage() {
 
             <!-- Report Type Selector -->
             <div class="no-print flex flex-wrap gap-2">
-                ${matchingReportTypes.map((type) => `
+                ${matchingReportTypes.map(
+                    /* Construit le bouton de sélection de chaque rapport correspondant. */
+                    (type) => `
                     <button type="button" data-report-type="${escapeHtml(type.id)}"
                         class="rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                             state.reportType === type.id
@@ -120,14 +128,18 @@ function renderPage() {
                         <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('reports.department'))}</label>
                         <select id="rep-dept-filter" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             <option value="">${escapeHtml(t('reports.allDepartments'))}</option>
-                            ${departments.map((d) => `<option value="${escapeHtml(d.id)}" ${state.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
+                            ${departments.map(
+                                /* Crée une option de filtre pour chaque département. */
+                                (d) => `<option value="${escapeHtml(d.id)}" ${state.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('reports.employee'))}</label>
                         <select id="rep-emp-filter" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             <option value="">${escapeHtml(t('reports.allEmployees'))}</option>
-                            ${employees.map((e) => `<option value="${escapeHtml(e.id)}" ${state.employeeId === e.id ? 'selected' : ''}>${escapeHtml(e.fullName)}</option>`).join('')}
+                            ${employees.map(
+                                /* Crée une option de filtre pour chaque employé. */
+                                (e) => `<option value="${escapeHtml(e.id)}" ${state.employeeId === e.id ? 'selected' : ''}>${escapeHtml(e.fullName)}</option>`).join('')}
                         </select>
                     </div>
                     <div class="flex items-end">
@@ -140,7 +152,9 @@ function renderPage() {
 
             <!-- Summary KPIs -->
             <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                ${report.kpis.map((kpi) => `
+                ${report.kpis.map(
+                    /* Affiche une carte d'indicateur pour le rapport. */
+                    (kpi) => `
                     <div class="print-card rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                         <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(kpi.label)}</p>
                         <p class="mt-1.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">${kpi.isCurrency ? formatCurrency(kpi.value) : escapeHtml(typeof kpi.value === 'number' ? formatNumber(kpi.value) : kpi.value)}</p>
@@ -174,13 +188,19 @@ function renderPage() {
                         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
                             <thead class="bg-slate-50/80 dark:bg-slate-800/50">
                                 <tr>
-                                    ${report.headers.map((h) => `<th class="whitespace-nowrap px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">${escapeHtml(h)}</th>`).join('')}
+                                    ${report.headers.map(
+                                        /* Construit la cellule d'en-tête de chaque colonne du rapport. */
+                                        (h) => `<th class="whitespace-nowrap px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">${escapeHtml(h)}</th>`).join('')}
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-xs dark:divide-slate-800">
-                                ${report.rows.map((row) => `
+                                ${report.rows.map(
+                                    /* Construit une ligne de données du rapport. */
+                                    (row) => `
                                     <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                                        ${row.map((cell, idx) => {
+                                        ${row.map(
+                                            /* Formate chaque cellule selon qu'elle contient une devise ou non. */
+                                            (cell, idx) => {
                                             const formatted = currencyCols.has(idx)
                                                 ? formatCurrency(cell)
                                                 : escapeHtml(typeof cell === 'number' ? formatNumber(cell) : cell);
@@ -211,36 +231,50 @@ function renderPage() {
     bindEvents(report);
 }
 
-// Binds report selection, filters, export, and print actions.
+// Relie les sélecteurs, filtres, commandes d'export et impression du rapport.
 function bindEvents(report) {
-    document.querySelectorAll('[data-report-type]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-report-type]').forEach(
+        // Relie chaque bouton au choix de son type de rapport.
+        (btn) => {
+        btn.addEventListener('click',
+            // Sélectionne le rapport demandé puis réaffiche son contenu.
+            () => {
             state.reportType = btn.getAttribute('data-report-type');
             renderPage();
         });
     });
 
-    document.getElementById('rep-start-date')?.addEventListener('change', (e) => {
+    document.getElementById('rep-start-date')?.addEventListener('change',
+        // Met à jour la date de début du rapport.
+        (e) => {
         state.startDate = e.target.value;
         renderPage();
     });
 
-    document.getElementById('rep-end-date')?.addEventListener('change', (e) => {
+    document.getElementById('rep-end-date')?.addEventListener('change',
+        // Met à jour la date de fin du rapport.
+        (e) => {
         state.endDate = e.target.value;
         renderPage();
     });
 
-    document.getElementById('rep-dept-filter')?.addEventListener('change', (e) => {
+    document.getElementById('rep-dept-filter')?.addEventListener('change',
+        // Filtre le rapport sur le département choisi.
+        (e) => {
         state.departmentId = e.target.value;
         renderPage();
     });
 
-    document.getElementById('rep-emp-filter')?.addEventListener('change', (e) => {
+    document.getElementById('rep-emp-filter')?.addEventListener('change',
+        // Filtre le rapport sur l'employé choisi.
+        (e) => {
         state.employeeId = e.target.value;
         renderPage();
     });
 
-    document.getElementById('rep-reset-btn')?.addEventListener('click', () => {
+    document.getElementById('rep-reset-btn')?.addEventListener('click',
+        // Réinitialise les dates et les filtres du rapport.
+        () => {
         state.startDate = '';
         state.endDate = '';
         state.departmentId = '';
@@ -248,7 +282,9 @@ function bindEvents(report) {
         renderPage();
     });
 
-    document.getElementById('report-csv-btn')?.addEventListener('click', () => {
+    document.getElementById('report-csv-btn')?.addEventListener('click',
+        // Exporte les données du rapport courant au format CSV.
+        () => {
         if (!report.rows.length) {
             toastError(t('reports.noExportToast'));
             return;
@@ -257,12 +293,14 @@ function bindEvents(report) {
         toastSuccess(t('reports.exportedToast', { title: report.title }));
     });
 
-    document.getElementById('report-print-btn')?.addEventListener('click', () => {
+    document.getElementById('report-print-btn')?.addEventListener('click',
+        // Ouvre la boîte de dialogue d'impression du navigateur.
+        () => {
         window.print();
     });
 }
 
-// Applies a topbar search to available report types.
+// Filtre les types de rapport en fonction de la recherche globale.
 function handleGlobalSearch(value) {
     state.search = value;
     renderPage();
@@ -273,7 +311,9 @@ initAdminPage({
     titleKey: 'reports.pageTitle',
     breadcrumbs: [{ labelKey: 'nav.reports' }],
     onSearch: handleGlobalSearch,
-    renderContent: (ctx) => {
+    renderContent:
+        // Mémorise le contexte de page puis affiche le rapport sélectionné.
+        (ctx) => {
         pageContext = ctx;
         renderPage();
     },

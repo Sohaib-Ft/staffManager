@@ -6,9 +6,7 @@ use PHPUnit\Framework\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
+    // Vérifie qu'une assertion vraie passe correctement.
     public function test_that_true_is_true(): void
     {
         $this->assertTrue(true);

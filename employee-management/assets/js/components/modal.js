@@ -11,6 +11,7 @@ const SIZE_CLASSES = {
 
 let activeCleanup = null;
 
+// Crée la racine des fenêtres modales si elle manque, puis la retourne.
 function getModalRoot() {
     let root = document.getElementById('modal-root');
     if (!root) {
@@ -21,6 +22,7 @@ function getModalRoot() {
     return root;
 }
 
+// Ferme la fenêtre modale, nettoie ses écouteurs et restaure le défilement.
 export function closeModal() {
     if (activeCleanup) {
         activeCleanup();
@@ -33,6 +35,7 @@ export function closeModal() {
     document.body.classList.remove('overflow-hidden');
 }
 
+// Affiche une fenêtre modale et configure son contenu, sa fermeture et son focus.
 export function openModal({
     title = '',
     subtitle = '',
@@ -71,6 +74,7 @@ export function openModal({
 
     document.body.classList.add('overflow-hidden');
 
+    // Ferme la fenêtre lorsque l'utilisateur appuie sur Échap.
     const handleKeyDown = (event) => {
         if (event.key === 'Escape') {
             closeModal();
@@ -78,7 +82,9 @@ export function openModal({
     };
     document.addEventListener('keydown', handleKeyDown);
 
-    root.querySelectorAll('[data-modal-close]').forEach((btn) => {
+    root.querySelectorAll('[data-modal-close]').forEach(
+        // Relie chaque bouton de fermeture à la fermeture de la fenêtre.
+        (btn) => {
         btn.addEventListener('click', closeModal);
     });
 
@@ -86,6 +92,7 @@ export function openModal({
         root.querySelector('[data-modal-backdrop]')?.addEventListener('click', closeModal);
     }
 
+    // Retire l'écouteur clavier et restitue le focus à l'élément précédent.
     activeCleanup = () => {
         document.removeEventListener('keydown', handleKeyDown);
         if (previousFocus && typeof previousFocus.focus === 'function') {
@@ -100,9 +107,7 @@ export function openModal({
     return root;
 }
 
-/**
- * Promise-based confirmation dialog. Supports optional `requireText` for destructive resets.
- */
+// Affiche une confirmation asynchrone et peut exiger la saisie d'un texte précis.
 export function confirmDialog({
     title = t('modal.confirmAction'),
     message = t('modal.areYouSure'),
@@ -111,8 +116,11 @@ export function confirmDialog({
     variant = 'danger',
     requireText = '',
 } = {}) {
-    return new Promise((resolve) => {
+    return new Promise(
+        // Résout la promesse selon le choix fait dans la fenêtre de confirmation.
+        (resolve) => {
         let settled = false;
+        // Ferme la fenêtre et résout la promesse une seule fois.
         const finish = (result) => {
             if (settled) return;
             settled = true;
@@ -162,13 +170,17 @@ export function confirmDialog({
             bodyHtml,
             footerHtml,
             closeOnBackdrop: false,
-            onMount: (root) => {
+            onMount:
+                // Relie les contrôles de confirmation et de fermeture de la fenêtre.
+                (root) => {
                 const okBtn = root.querySelector('#confirm-ok-btn');
                 const cancelBtn = root.querySelector('#confirm-cancel-btn');
                 const phraseInput = root.querySelector('#confirm-phrase-input');
 
                 if (phraseInput && okBtn) {
-                    phraseInput.addEventListener('input', () => {
+                    phraseInput.addEventListener('input',
+                        // Active le bouton seulement lorsque la phrase correspond.
+                        () => {
                         okBtn.disabled = phraseInput.value.trim() !== requireText;
                     });
                     phraseInput.focus();
@@ -176,10 +188,18 @@ export function confirmDialog({
                     okBtn?.focus();
                 }
 
-                okBtn?.addEventListener('click', () => finish(true));
-                cancelBtn?.addEventListener('click', () => finish(false));
-                root.querySelectorAll('[data-modal-close]').forEach((btn) => {
-                    btn.addEventListener('click', () => finish(false));
+                okBtn?.addEventListener('click',
+                    // Confirme l'action et termine la promesse avec vrai.
+                    () => finish(true));
+                cancelBtn?.addEventListener('click',
+                    // Annule l'action et termine la promesse avec faux.
+                    () => finish(false));
+                root.querySelectorAll('[data-modal-close]').forEach(
+                    // Relie chaque bouton de fermeture à l'annulation.
+                    (btn) => {
+                    btn.addEventListener('click',
+                        // Termine la promesse sans confirmer l'action.
+                        () => finish(false));
                 });
             },
         });

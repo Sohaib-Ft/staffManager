@@ -28,12 +28,14 @@ const state = {
     pageSize: 10,
 };
 
-// Filters and sorts employees using the current search and dropdown filters.
+// Filtre et trie les employés selon la recherche et les filtres sélectionnés.
 function getFilteredAndSorted() {
     const all = getEmployeesEnriched();
     const q = normalizeSearchText(state.search);
 
-    const filtered = all.filter((emp) => {
+    const filtered = all.filter(
+        /* Garde les employés correspondant à la recherche et aux filtres choisis. */
+        (emp) => {
         if (q) {
             const haystack = normalizeSearchText(`${emp.fullName} ${emp.email} ${emp.jobTitle} ${emp.departmentName}`);
             if (!haystack.includes(q)) return false;
@@ -44,7 +46,9 @@ function getFilteredAndSorted() {
         return true;
     });
 
-    filtered.sort((a, b) => {
+    filtered.sort(
+        /* Compare deux employés selon la colonne et le sens de tri sélectionnés. */
+        (a, b) => {
         const key = state.sortKey;
         let valA = a[key] ?? '';
         let valB = b[key] ?? '';
@@ -60,10 +64,17 @@ function getFilteredAndSorted() {
     return { all, filtered };
 }
 
+// Affiche les compteurs d'effectifs et la masse salariale des employés filtrés.
 function renderSummaryStrip(all, filtered) {
-    const activeCount = all.filter((e) => e.status === 'Active').length;
-    const inactiveCount = all.filter((e) => e.status === 'Inactive' || e.status === 'Terminated').length;
-    const payroll = filtered.reduce((s, e) => s + (Number(e.salary) || 0), 0);
+    const activeCount = all.filter(
+        /* Compte les employés dont le statut est actif. */
+        (e) => e.status === 'Active').length;
+    const inactiveCount = all.filter(
+        /* Compte les employés inactifs ou dont le contrat est terminé. */
+        (e) => e.status === 'Inactive' || e.status === 'Terminated').length;
+    const payroll = filtered.reduce(
+        /* Additionne les salaires des employés actuellement filtrés. */
+        (s, e) => s + (Number(e.salary) || 0), 0);
 
     return `
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -87,7 +98,7 @@ function renderSummaryStrip(all, filtered) {
     `;
 }
 
-// Renders the employee page and its remaining dropdown filters.
+// Affiche l'annuaire des employés, ses filtres et son tableau.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content) return;
@@ -122,17 +133,23 @@ function renderPage() {
                 <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4 dark:border-slate-800">
                     <select id="emp-dept-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         <option value="">${escapeHtml(t('employees.allDepartments'))}</option>
-                        ${departments.map((d) => `<option value="${escapeHtml(d.id)}" ${state.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
+                        ${departments.map(
+                            /* Crée une option pour chaque département et sélectionne le filtre actif. */
+                            (d) => `<option value="${escapeHtml(d.id)}" ${state.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
                     </select>
 
                     <select id="emp-status-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         <option value="">${escapeHtml(t('employees.allStatuses'))}</option>
-                        ${EMPLOYMENT_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${state.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
+                        ${EMPLOYMENT_STATUSES.map(
+                            /* Crée une option traduite pour chaque statut d'emploi. */
+                            (s) => `<option value="${escapeHtml(s)}" ${state.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
                     </select>
 
                     <select id="emp-type-filter" class="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         <option value="">${escapeHtml(t('employees.allTypes'))}</option>
-                        ${EMPLOYMENT_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${state.employmentType === typeOpt ? 'selected' : ''}>${escapeHtml(translateStatus(typeOpt))}</option>`).join('')}
+                        ${EMPLOYMENT_TYPES.map(
+                            /* Crée une option traduite pour chaque type de contrat. */
+                            (typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${state.employmentType === typeOpt ? 'selected' : ''}>${escapeHtml(translateStatus(typeOpt))}</option>`).join('')}
                     </select>
 
                     ${(state.search || state.departmentId || state.status || state.employmentType) ? `
@@ -151,7 +168,7 @@ function renderPage() {
     renderTable();
 }
 
-// Renders the employee results table and its pagination controls.
+// Affiche les employés filtrés dans le tableau paginé et relie leurs actions.
 function renderTable() {
     const host = document.getElementById('employees-table-host');
     const summaryHost = document.getElementById('employees-summary');
@@ -172,13 +189,15 @@ function renderTable() {
                 key: 'id',
                 label: t('employees.colId'),
                 sortable: true,
-                render: (emp) => `<span class="font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(emp.id)}</span>`,
+                render: /* Affiche l'identifiant de l'employé en police monospace. */
+                    (emp) => `<span class="font-mono text-xs font-medium text-slate-500 dark:text-slate-400">${escapeHtml(emp.id)}</span>`,
             },
             {
                 key: 'fullName',
                 label: t('employees.colEmployee'),
                 sortable: true,
-                render: (emp) => `
+                render: /* Affiche le nom, l'adresse et le lien vers le profil de l'employé. */
+                    (emp) => `
                     <a href="employee-details.html?id=${encodeURIComponent(emp.id)}" class="flex items-center gap-3 group/emp">
                         ${renderAvatar(emp, 'h-9 w-9 text-xs')}
                         <div class="min-w-0">
@@ -192,7 +211,8 @@ function renderTable() {
                 key: 'departmentName',
                 label: t('employees.colDeptRole'),
                 sortable: true,
-                render: (emp) => `
+                render: /* Affiche le poste et le département de l'employé. */
+                    (emp) => `
                     <div>
                         <p class="text-xs font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(emp.jobTitle)}</p>
                         <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(emp.departmentName)}</p>
@@ -203,32 +223,37 @@ function renderTable() {
                 key: 'employmentType',
                 label: t('employees.colType'),
                 sortable: true,
-                render: (emp) => renderStatusBadge(emp.employmentType),
+                render: /* Affiche le type de contrat sous forme de badge. */
+                    (emp) => renderStatusBadge(emp.employmentType),
             },
             {
                 key: 'hireDate',
                 label: t('employees.colHireDate'),
                 sortable: true,
-                render: (emp) => `<span class="tabular-nums text-xs">${formatDate(emp.hireDate)}</span>`,
+                render: /* Formate la date d'embauche de l'employé. */
+                    (emp) => `<span class="tabular-nums text-xs">${formatDate(emp.hireDate)}</span>`,
             },
             {
                 key: 'salary',
                 label: t('employees.colSalary'),
                 sortable: true,
                 align: 'right',
-                render: (emp) => `<span class="tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100">${formatCurrency(emp.salary)}</span>`,
+                render: /* Formate le salaire de l'employé en devise. */
+                    (emp) => `<span class="tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100">${formatCurrency(emp.salary)}</span>`,
             },
             {
                 key: 'status',
                 label: t('employees.colStatus'),
                 sortable: true,
-                render: (emp) => renderStatusBadge(emp.status),
+                render: /* Affiche le statut de l'employé sous forme de badge. */
+                    (emp) => renderStatusBadge(emp.status),
             },
             {
                 key: 'actions',
                 label: t('employees.colActions'),
                 align: 'right',
-                render: (emp) => `
+                render: /* Construit les liens de consultation, de modification et de suppression. */
+                    (emp) => `
                     <div class="inline-flex items-center justify-end gap-1">
                         <a href="employee-details.html?id=${encodeURIComponent(emp.id)}" title="${escapeHtml(t('common.viewDetails'))}" class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
                             ${icon('eye', 'h-4 w-4')}
@@ -249,7 +274,9 @@ function renderTable() {
         page: state.page,
         pageSize: state.pageSize,
         totalItems: filtered.length,
-        onSort: (key) => {
+        onSort:
+            // Change le sens de tri ou sélectionne une nouvelle colonne.
+            (key) => {
             if (state.sortKey === key) {
                 state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
             } else {
@@ -258,11 +285,15 @@ function renderTable() {
             }
             renderTable();
         },
-        onPageChange: (nextPage) => {
+        onPageChange:
+            // Enregistre la page choisie et actualise le tableau.
+            (nextPage) => {
             state.page = nextPage;
             renderTable();
         },
-        onPageSizeChange: (nextSize) => {
+        onPageSizeChange:
+            // Applique la taille de page choisie et revient à la première page.
+            (nextSize) => {
             state.pageSize = nextSize;
             state.page = 1;
             renderTable();
@@ -283,24 +314,42 @@ function renderTable() {
         },
     });
 
-    host?.querySelector('#empty-add-emp-btn')?.addEventListener('click', () => {
-        openEmployeeModal({ onSaved: () => renderPage() });
+    host?.querySelector('#empty-add-emp-btn')?.addEventListener('click',
+        // Ouvre le formulaire de création depuis l'état vide du tableau.
+        () => {
+        openEmployeeModal({ onSaved:
+            // Rafraîchit l'annuaire après l'enregistrement de l'employé.
+            () => renderPage() });
     });
 
-    host?.querySelectorAll('[data-emp-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    host?.querySelectorAll('[data-emp-edit]').forEach(
+        // Relie chaque bouton de modification à l'employé correspondant.
+        (btn) => {
+        btn.addEventListener('click',
+            // Ouvre le formulaire de l'employé sélectionné.
+            () => {
             const id = btn.getAttribute('data-emp-edit');
-            const target = getEmployeesEnriched().find((e) => e.id === id);
+            const target = getEmployeesEnriched().find(
+                /* Recherche l'employé associé au bouton sélectionné. */
+                (e) => e.id === id);
             if (target) {
-                openEmployeeModal({ employee: target, onSaved: () => renderPage() });
+                openEmployeeModal({ employee: target, onSaved:
+                    // Rafraîchit l'annuaire après l'enregistrement des modifications.
+                    () => renderPage() });
             }
         });
     });
 
-    host?.querySelectorAll('[data-emp-delete]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+    host?.querySelectorAll('[data-emp-delete]').forEach(
+        // Relie chaque bouton de suppression à l'employé correspondant.
+        (btn) => {
+        btn.addEventListener('click',
+            // Demande confirmation puis supprime l'employé et rafraîchit l'annuaire.
+            async () => {
             const id = btn.getAttribute('data-emp-delete');
-            const target = getEmployeesEnriched().find((e) => e.id === id);
+            const target = getEmployeesEnriched().find(
+                /* Recherche l'employé associé au bouton de suppression. */
+                (e) => e.id === id);
             if (!target) return;
 
             const confirmed = await confirmDialog({
@@ -323,13 +372,19 @@ function renderTable() {
     });
 }
 
-// Binds employee actions and dropdown filters.
+// Relie les boutons d'employé et les filtres de l'annuaire.
 function bindEvents() {
-    document.getElementById('add-employee-btn')?.addEventListener('click', () => {
-        openEmployeeModal({ onSaved: () => renderPage() });
+    document.getElementById('add-employee-btn')?.addEventListener('click',
+        // Ouvre le formulaire de création d'un employé.
+        () => {
+        openEmployeeModal({ onSaved:
+            // Rafraîchit l'annuaire après l'enregistrement de l'employé.
+            () => renderPage() });
     });
 
-    document.getElementById('export-employees-btn')?.addEventListener('click', () => {
+    document.getElementById('export-employees-btn')?.addEventListener('click',
+        // Exporte les employés filtrés dans un fichier CSV.
+        () => {
         const { filtered } = getFilteredAndSorted();
         if (!filtered.length) {
             toastError(t('employees.noExportToast'));
@@ -339,25 +394,33 @@ function bindEvents() {
         toastSuccess(t('employees.exportedToast', { count: filtered.length }));
     });
 
-    document.getElementById('emp-dept-filter')?.addEventListener('change', (e) => {
+    document.getElementById('emp-dept-filter')?.addEventListener('change',
+        // Applique le département choisi et revient à la première page.
+        (e) => {
         state.departmentId = e.target.value;
         state.page = 1;
         renderPage();
     });
 
-    document.getElementById('emp-status-filter')?.addEventListener('change', (e) => {
+    document.getElementById('emp-status-filter')?.addEventListener('change',
+        // Applique le statut choisi et revient à la première page.
+        (e) => {
         state.status = e.target.value;
         state.page = 1;
         renderPage();
     });
 
-    document.getElementById('emp-type-filter')?.addEventListener('change', (e) => {
+    document.getElementById('emp-type-filter')?.addEventListener('change',
+        // Applique le type de contrat choisi et revient à la première page.
+        (e) => {
         state.employmentType = e.target.value;
         state.page = 1;
         renderPage();
     });
 
-    document.getElementById('emp-clear-filters')?.addEventListener('click', () => {
+    document.getElementById('emp-clear-filters')?.addEventListener('click',
+        // Réinitialise la recherche, les filtres et la pagination.
+        () => {
         state.search = '';
         setGlobalSearchValue('', { notify: false });
         state.departmentId = '';
@@ -368,7 +431,7 @@ function bindEvents() {
     });
 }
 
-// Applies a topbar search to the employee results.
+// Applique la recherche globale et actualise les résultats des employés.
 function handleGlobalSearch(value) {
     state.search = value;
     state.page = 1;
@@ -380,11 +443,15 @@ initAdminPage({
     titleKey: 'nav.employees',
     breadcrumbs: [{ labelKey: 'nav.employees' }],
     onSearch: handleGlobalSearch,
-    renderContent: () => {
+    renderContent:
+        // Affiche l'annuaire et ouvre le formulaire si l'URL demande une création.
+        () => {
         const params = new URLSearchParams(window.location.search);
         if (params.get('action') === 'new') {
             renderPage();
-            openEmployeeModal({ onSaved: () => renderPage() });
+            openEmployeeModal({ onSaved:
+                // Rafraîchit l'annuaire après l'enregistrement de l'employé créé.
+                () => renderPage() });
             return;
         }
         renderPage();

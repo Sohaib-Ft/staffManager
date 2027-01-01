@@ -40,14 +40,17 @@ const changeListeners = new Set();
 let currentLanguage = DEFAULT_LANGUAGE;
 let initPromise = null;
 
+// Vérifie si le code de langue donné fait partie des langues prises en charge.
 export function isSupportedLanguage(lang) {
     return typeof lang === 'string' && SUPPORTED_LANGUAGES.includes(lang);
 }
 
+// Retourne le code de langue valide ou la langue par défaut s'il est inconnu.
 export function normalizeLanguage(lang) {
     return isSupportedLanguage(lang) ? lang : DEFAULT_LANGUAGE;
 }
 
+// Lit la langue enregistrée dans le stockage local ou renvoie l'anglais par défaut.
 export function readStoredLanguage() {
     try {
         const stored = globalThis.localStorage?.getItem(STORAGE_KEYS.LANGUAGE);
@@ -57,6 +60,7 @@ export function readStoredLanguage() {
     }
 }
 
+// Sauvegarde la langue normalisée dans le stockage local du navigateur.
 export function saveStoredLanguage(lang) {
     const normalized = normalizeLanguage(lang);
     try {
@@ -67,6 +71,7 @@ export function saveStoredLanguage(lang) {
     return normalized;
 }
 
+// Applique l'attribut lang et la direction d'écriture sur la balise racine du document.
 export function applyDocumentLanguage(lang = currentLanguage) {
     const meta = LANGUAGE_META[normalizeLanguage(lang)];
     if (typeof document !== 'undefined' && document.documentElement) {
@@ -76,6 +81,7 @@ export function applyDocumentLanguage(lang = currentLanguage) {
     return meta;
 }
 
+// Charge et met en cache le fichier JSON de traduction correspondant à la langue demandée.
 async function loadLocaleDictionary(lang) {
     const code = normalizeLanguage(lang);
     if (dictionaries[code]) {
@@ -102,6 +108,7 @@ async function loadLocaleDictionary(lang) {
     return data;
 }
 
+// Parcourt un objet de traduction selon une clé pointée pour trouver sa valeur.
 function resolveKey(dict, key) {
     if (!dict || typeof key !== 'string') return undefined;
     const parts = key.split('.');
@@ -116,6 +123,7 @@ function resolveKey(dict, key) {
     return node;
 }
 
+// Remplace les variables entre doubles accolades dans un texte par leurs valeurs.
 function interpolate(template, params) {
     if (typeof template !== 'string' || !params) return template;
     return template.replace(/\{\{(\w+)\}\}/g, (_match, token) => (
@@ -125,6 +133,7 @@ function interpolate(template, params) {
     ));
 }
 
+// Initialise une seule fois le dictionnaire et la langue active au démarrage.
 export async function initI18n(preferredLang = null) {
     if (!initPromise) {
         initPromise = (async () => {
@@ -148,6 +157,7 @@ export async function initI18n(preferredLang = null) {
     return initPromise;
 }
 
+// Change la langue active, charge son dictionnaire et avertit les composants abonnés.
 export async function setLanguage(nextLang) {
     const target = normalizeLanguage(nextLang);
     await loadLocaleDictionary(DEFAULT_LANGUAGE);
@@ -173,32 +183,39 @@ export async function setLanguage(nextLang) {
     return meta;
 }
 
+// Retourne le code de la langue actuellement active.
 export function getLanguage() {
     return currentLanguage;
 }
 
+// Retourne les métadonnées complètes d'une langue donnée.
 export function getLanguageMeta(lang = currentLanguage) {
     return LANGUAGE_META[normalizeLanguage(lang)];
 }
 
+// Retourne la direction d'écriture ('ltr' ou 'rtl') associée à la langue.
 export function getDirection(lang = currentLanguage) {
     return getLanguageMeta(lang).dir;
 }
 
+// Indique si la langue donnée s'écrit de droite à gauche.
 export function isRTL(lang = currentLanguage) {
     return getDirection(lang) === 'rtl';
 }
 
+// Retourne l'identifiant de locale Intl utilisé pour formater dates et nombres.
 export function getIntlLocale(lang = currentLanguage) {
     return getLanguageMeta(lang).intlLocale;
 }
 
+// Enregistre un écouteur appelé à chaque changement de langue et renvoie sa fonction de désinscription.
 export function onLanguageChange(callback) {
     if (typeof callback !== 'function') return () => {};
     changeListeners.add(callback);
     return () => changeListeners.delete(callback);
 }
 
+// Traduit une clé pointée dans la langue active avec repli sur l'anglais et interpolation.
 /**
  * Translates a dot-separated key in the active language, falling back to English
  * and finally to `params.defaultValue` or the key itself.
@@ -219,24 +236,28 @@ export function t(key, params = null) {
     return raw;
 }
 
+// Traduit un statut d'employé, de présence ou de congé dans la langue active.
 export function translateStatus(status) {
     if (!status) return t('status.Unknown');
     const translated = t(`status.${status}`, { defaultValue: status });
     return typeof translated === 'string' ? translated : String(status);
 }
 
+// Traduit un type de congé dans la langue active.
 export function translateLeaveType(leaveType) {
     if (!leaveType) return '';
     const translated = t(`leaveTypes.${leaveType}`, { defaultValue: leaveType });
     return typeof translated === 'string' ? translated : String(leaveType);
 }
 
+// Traduit une option de genre dans la langue active.
 export function translateGender(gender) {
     if (!gender) return '';
     const translated = t(`genders.${gender}`, { defaultValue: gender });
     return typeof translated === 'string' ? translated : String(gender);
 }
 
+// Génère la liste des douze mois avec leur numéro et leur nom localisé.
 export function getLocalizedMonths(lang = currentLanguage) {
     const locale = getIntlLocale(lang);
     const formatter = new Intl.DateTimeFormat(locale, { month: 'long' });
@@ -250,6 +271,7 @@ export function getLocalizedMonths(lang = currentLanguage) {
     });
 }
 
+// Applique les traductions aux éléments HTML portant des attributs data-i18n.
 /**
  * Translates static HTML elements marked with data-i18n* attributes in place,
  * preserving form input values.

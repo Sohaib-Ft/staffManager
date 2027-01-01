@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // Active l'API avec session et déclare les alias des middlewares d'accès.
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
         $middleware->alias([
@@ -21,8 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
         ]);
     })
+    // Formate les erreurs des requêtes API en réponses JSON.
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
+            // Choisit le format JSON pour les requêtes API ou celles qui le demandent.
             fn (Request $request, Throwable $e): bool => $request->is('api/*') || $request->expectsJson(),
         );
     })->create();

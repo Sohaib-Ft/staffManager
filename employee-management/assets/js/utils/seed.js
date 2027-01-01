@@ -3,6 +3,7 @@ import { syncAllApprovedLeavesToAttendance } from '../services/attendance.servic
 import { addDaysISO, calculateWorkingHours, getDaysBetweenInclusive, getTodayISO } from './helpers.js';
 import { hasStorageKey, readStorage, writeCollection, writeStorage } from './storage.js';
 
+// Construit un jeu de données RH de démonstration complet avec dates relatives à aujourd'hui.
 export function buildDemoDataset() {
     const today = getTodayISO();
     const d1 = addDaysISO(today, -1);
@@ -12,6 +13,7 @@ export function buildDemoDataset() {
 
     // Build month strings relative to today for realistic recruitment & attendance history
     const now = new Date();
+    // Calcule une date ISO passée en reculant d'un certain nombre de mois.
     const monthOffset = (monthsAgo, day = 12) => {
         const dt = new Date(now.getFullYear(), now.getMonth() - monthsAgo, day);
         const y = dt.getFullYear();
@@ -491,6 +493,7 @@ export function buildDemoDataset() {
     return { departments, employees, attendance, leaves, activities };
 }
 
+// Injecte les données de démonstration dans le stockage local uniquement lors de la première initialisation.
 export function ensureDemoDataSeeded() {
     const meta = readStorage(STORAGE_KEYS.SEED_META, null);
     if (meta && meta.initialized) {
@@ -533,6 +536,7 @@ export function ensureDemoDataSeeded() {
     return true;
 }
 
+// Réinitialise toutes les collections du stockage local avec des données de démonstration neuves.
 export function loadDemoDataFresh() {
     const demo = buildDemoDataset();
     writeCollection(STORAGE_KEYS.DEPARTMENTS, demo.departments);

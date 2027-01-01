@@ -6,11 +6,10 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    // Crée la table qui stocke les jetons d'accès personnels.
     public function up(): void
     {
+        // Définit les colonnes et relations des jetons Sanctum.
         Schema::create('personal_access_tokens', function (Blueprint $table) {
             $table->id();
             $table->morphs('tokenable');
@@ -23,9 +22,7 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
+    // Supprime la table des jetons d'accès personnels.
     public function down(): void
     {
         Schema::dropIfExists('personal_access_tokens');

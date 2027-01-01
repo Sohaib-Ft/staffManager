@@ -156,9 +156,14 @@ if (!resetParams.token || !resetParams.email) {
 
     showError('Lien invalide');
 } else {
+    // Soumet le formulaire de réinitialisation lors de son envoi.
     resetForm.addEventListener('submit', handleResetPassword);
+    // Efface l'erreur visuelle lors de la saisie du nouveau mot de passe.
     passwordInput.addEventListener('input', clearError);
+    // Efface l'erreur visuelle lors de la saisie de la confirmation.
     confirmationInput.addEventListener('input', clearError);
+    // Affiche ou masque le champ du nouveau mot de passe au clic.
     passwordToggle.addEventListener('click', () => togglePassword('password', 'password-toggle'));
+    // Affiche ou masque le champ de confirmation au clic.
     confirmationToggle.addEventListener('click', () => togglePassword('password-confirmation', 'confirmation-toggle'));
 }

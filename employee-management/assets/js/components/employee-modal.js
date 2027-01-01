@@ -15,14 +15,17 @@ import { applyFormErrors } from '../utils/validation.js';
 import { closeModal, openModal } from './modal.js';
 import { toastError, toastSuccess } from './notification.js';
 
+// Retourne les classes CSS utilisées par les champs des formulaires.
 function inputClass() {
     return 'mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100';
 }
 
+// Construit l'élément HTML qui affichera l'erreur d'un champ donné.
 function errorTag(name) {
     return `<p data-error-for="${name}" class="mt-1 hidden text-xs text-rose-600 dark:text-rose-400"></p>`;
 }
 
+// Copie un texte dans le presse-papiers et affiche le résultat à l'utilisateur.
 async function copyToClipboard(text, label) {
     try {
         await navigator.clipboard.writeText(text);
@@ -32,10 +35,7 @@ async function copyToClipboard(text, label) {
     }
 }
 
-/**
- * Displays the generated temporary credentials exactly once.
- * Clears the in-memory password reference and DOM text upon closing.
- */
+// Affiche les identifiants temporaires une fois et efface le mot de passe à la fermeture.
 export function openCredentialsModal({ employee, email, authUserId, temporaryPassword }) {
     let secretPassword = String(temporaryPassword || '');
     const fullName = `${employee.firstName} ${employee.lastName}`.trim();
@@ -103,27 +103,36 @@ export function openCredentialsModal({ employee, email, authUserId, temporaryPas
         bodyHtml,
         footerHtml,
         closeOnBackdrop: false,
-        onMount: (root) => {
+        onMount:
+            // Remplit les identifiants et relie les boutons de copie et de fermeture.
+            (root) => {
             const emailEl = root.querySelector('#cred-email');
             const passEl = root.querySelector('#cred-password');
             if (emailEl) emailEl.textContent = email;
             if (passEl) passEl.textContent = secretPassword;
 
+            // Efface le mot de passe temporaire du document avant de fermer la fenêtre.
             const finalizeClose = () => {
                 secretPassword = '';
                 if (passEl) passEl.textContent = '';
                 closeModal();
             };
 
-            root.querySelector('#copy-email-btn')?.addEventListener('click', () => {
+            root.querySelector('#copy-email-btn')?.addEventListener('click',
+                // Copie l'adresse courriel de l'employé.
+                () => {
                 copyToClipboard(email, t('employees.modal.emailLabel'));
             });
 
-            root.querySelector('#copy-password-btn')?.addEventListener('click', () => {
+            root.querySelector('#copy-password-btn')?.addEventListener('click',
+                // Copie le mot de passe temporaire affiché.
+                () => {
                 copyToClipboard(secretPassword, t('employees.modal.tempPasswordLabel'));
             });
 
-            root.querySelector('#copy-all-creds-btn')?.addEventListener('click', () => {
+            root.querySelector('#copy-all-creds-btn')?.addEventListener('click',
+                // Assemble les identifiants et les copie dans un seul texte.
+                () => {
                 const summary = [
                     t('employees.modal.credSummaryLine1', { name: fullName, id: employee.id }),
                     t('employees.modal.credSummaryLine2', { email }),
@@ -134,17 +143,16 @@ export function openCredentialsModal({ employee, email, authUserId, temporaryPas
             });
 
             root.querySelector('#close-creds-btn')?.addEventListener('click', finalizeClose);
-            root.querySelectorAll('[data-modal-close]').forEach((btn) => {
+            root.querySelectorAll('[data-modal-close]').forEach(
+                // Associe chaque contrôle de fermeture à l'effacement du mot de passe.
+                (btn) => {
                 btn.addEventListener('click', finalizeClose);
             });
         },
     });
 }
 
-/**
- * Shown only when Laravel created the auth account (`authUserId`) but saving the HR
- * record to browser Local Storage failed.
- */
+// Permet de réessayer l'enregistrement RH si le compte Laravel existe déjà.
 function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSaved }) {
     let secretPassword = String(account.temporaryPassword || '');
 
@@ -189,31 +197,44 @@ function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSav
         bodyHtml,
         footerHtml,
         closeOnBackdrop: false,
-        onMount: (root) => {
+        onMount:
+            // Affiche le secret temporaire et relie les actions de récupération.
+            (root) => {
             const passEl = root.querySelector('#recovery-password');
             if (passEl) passEl.textContent = secretPassword;
 
+            // Efface le mot de passe temporaire de la mémoire et de la fenêtre.
             const clearSecret = () => {
                 secretPassword = '';
                 if (passEl) passEl.textContent = '';
             };
 
-            root.querySelector('#recovery-copy-btn')?.addEventListener('click', () => {
+            root.querySelector('#recovery-copy-btn')?.addEventListener('click',
+                // Copie le mot de passe temporaire destiné à la récupération.
+                () => {
                 copyToClipboard(secretPassword, t('employees.modal.tempPasswordLabel'));
             });
 
-            root.querySelector('#recovery-dismiss-btn')?.addEventListener('click', () => {
+            root.querySelector('#recovery-dismiss-btn')?.addEventListener('click',
+                // Efface le secret et ferme la fenêtre sans enregistrer le dossier.
+                () => {
                 clearSecret();
                 closeModal();
             });
-            root.querySelectorAll('[data-modal-close]').forEach((btn) => {
-                btn.addEventListener('click', () => {
+            root.querySelectorAll('[data-modal-close]').forEach(
+                // Relie chaque contrôle de fermeture au nettoyage du secret.
+                (btn) => {
+                btn.addEventListener('click',
+                    // Efface le mot de passe puis ferme la fenêtre de récupération.
+                    () => {
                     clearSecret();
                     closeModal();
                 });
             });
 
-            root.querySelector('#recovery-retry-btn')?.addEventListener('click', () => {
+            root.querySelector('#recovery-retry-btn')?.addEventListener('click',
+                // Réessaie d'enregistrer l'employé et ouvre ses identifiants en cas de succès.
+                () => {
                 try {
                     const saved = createEmployee({
                         ...payload,
@@ -237,6 +258,7 @@ function openPartialFailureRecoveryModal({ account, payload, errorMessage, onSav
     });
 }
 
+// Convertit les erreurs de validation de l'API en messages affichables par le formulaire.
 function mapApiValidationErrors(apiErrors) {
     if (!apiErrors || typeof apiErrors !== 'object') return {};
     const mapped = {};
@@ -246,6 +268,7 @@ function mapApiValidationErrors(apiErrors) {
     return mapped;
 }
 
+// Affiche le formulaire d'ajout ou de modification d'un employé.
 export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
     const isEdit = Boolean(employee);
     const departments = getAllDepartments();
@@ -302,7 +325,9 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                     <div>
                         <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.gender'))}</label>
                         <select name="gender" class="${inputClass()}">
-                            ${GENDERS.map((g) => `<option value="${escapeHtml(g)}" ${data.gender === g ? 'selected' : ''}>${escapeHtml(translateGender(g))}</option>`).join('')}
+                            ${GENDERS.map(
+                                // Construit une option de genre et marque la valeur active.
+                                (g) => `<option value="${escapeHtml(g)}" ${data.gender === g ? 'selected' : ''}>${escapeHtml(translateGender(g))}</option>`).join('')}
                         </select>
                     </div>
                     <div>
@@ -338,21 +363,27 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                         <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.department'))} <span class="text-rose-500">*</span></label>
                         <select name="departmentId" required class="${inputClass()}">
                             <option value="">${escapeHtml(t('employees.modal.selectDepartment'))}</option>
-                            ${departments.map((d) => `<option value="${escapeHtml(d.id)}" ${data.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
+                            ${departments.map(
+                                // Construit une option pour chaque département disponible.
+                                (d) => `<option value="${escapeHtml(d.id)}" ${data.departmentId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
                         </select>
                         ${errorTag('departmentId')}
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.employmentType'))} <span class="text-rose-500">*</span></label>
                         <select name="employmentType" required class="${inputClass()}">
-                            ${EMPLOYMENT_TYPES.map((typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${data.employmentType === typeOpt ? 'selected' : ''}>${escapeHtml(translateStatus(typeOpt))}</option>`).join('')}
+                            ${EMPLOYMENT_TYPES.map(
+                                // Construit une option de type d'emploi et indique celle sélectionnée.
+                                (typeOpt) => `<option value="${escapeHtml(typeOpt)}" ${data.employmentType === typeOpt ? 'selected' : ''}>${escapeHtml(translateStatus(typeOpt))}</option>`).join('')}
                         </select>
                         ${errorTag('employmentType')}
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('employees.modal.employmentStatus'))} <span class="text-rose-500">*</span></label>
                         <select name="status" required class="${inputClass()}">
-                            ${EMPLOYMENT_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${data.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
+                            ${EMPLOYMENT_STATUSES.map(
+                                // Construit une option de statut et indique le statut actuel.
+                                (s) => `<option value="${escapeHtml(s)}" ${data.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
                         </select>
                         ${errorTag('status')}
                     </div>
@@ -405,14 +436,18 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
         size: 'lg',
         bodyHtml,
         footerHtml,
-        onMount: (root) => {
+        onMount:
+            // Relie le formulaire, le téléversement de photo et l'envoi des données.
+            (root) => {
             const form = root.querySelector('#employee-form');
             const submitBtn = root.querySelector('#employee-submit-btn');
             const fileInput = root.querySelector('#emp-photo-file');
             const urlInput = root.querySelector('#emp-photo-url');
             let isSubmitting = false;
 
-            fileInput?.addEventListener('change', (e) => {
+            fileInput?.addEventListener('change',
+                // Vérifie la taille de l'image choisie et la charge comme URL de données.
+                (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 if (file.size > 400 * 1024) {
@@ -420,6 +455,7 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                     return;
                 }
                 const reader = new FileReader();
+                // Place l'image chargée dans le champ de photo du formulaire.
                 reader.onload = () => {
                     if (urlInput && typeof reader.result === 'string') {
                         urlInput.value = reader.result;
@@ -428,7 +464,9 @@ export function openEmployeeModal({ employee = null, onSaved = null } = {}) {
                 reader.readAsDataURL(file);
             });
 
-            form?.addEventListener('submit', async (event) => {
+            form?.addEventListener('submit',
+                // Valide puis enregistre l'employé et son compte d'authentification.
+                async (event) => {
                 event.preventDefault();
                 if (isSubmitting) return;
 

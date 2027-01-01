@@ -14,10 +14,12 @@ import { readCollection, writeCollection, writeStorage } from '../../utils/stora
 
 let pageContext = null;
 
+// Retourne les classes CSS communes aux champs de paramètres.
 function inputClass() {
     return 'mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100';
 }
 
+// Prépare une copie des données locales à inclure dans la sauvegarde JSON.
 function getStorageSnapshot() {
     return {
         exportedAt: new Date().toISOString(),
@@ -33,13 +35,16 @@ function getStorageSnapshot() {
     };
 }
 
+// Mémorise les champs modifiables avant le redessin de la page.
 function snapshotFormDrafts() {
     const draft = {};
     for (const formId of ['general-settings-form', 'profile-settings-form']) {
         const form = document.getElementById(formId);
         if (!form) continue;
         draft[formId] = {};
-        form.querySelectorAll('input[name], textarea[name], select[name]').forEach((el) => {
+        form.querySelectorAll('input[name], textarea[name], select[name]').forEach(
+            // Copie la valeur des champs actifs qui ne sont pas des fichiers.
+            (el) => {
             if (!el.disabled && !el.readOnly && el.type !== 'file') {
                 draft[formId][el.name] = el.value;
             }
@@ -48,6 +53,7 @@ function snapshotFormDrafts() {
     return draft;
 }
 
+// Restaure les valeurs de formulaire précédemment mémorisées.
 function restoreFormDrafts(draft) {
     for (const [formId, fields] of Object.entries(draft || {})) {
         const form = document.getElementById(formId);
@@ -61,7 +67,7 @@ function restoreFormDrafts(draft) {
     }
 }
 
-// Renders the settings page with workspace, appearance, language, profile, and data sections.
+// Affiche les paramètres de l'espace, de l'apparence, du profil et des données.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content) return;
@@ -155,7 +161,9 @@ function renderPage() {
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('languages.label'))}</label>
                     <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('languages.description'))}</p>
                     <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                        ${LANGUAGE_OPTIONS.map((opt) => {
+                        ${LANGUAGE_OPTIONS.map(
+                            /* Construit le bouton d'une langue et indique si elle est active. */
+                            (opt) => {
                             const active = opt.code === currentLang;
                             return `
                                 <button type="button" data-settings-lang="${escapeHtml(opt.code)}" class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${active ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}">
@@ -270,8 +278,11 @@ function renderPage() {
     bindEvents();
 }
 
+// Relie un sélecteur de fichier image au champ contenant son URL de données.
 function bindImageUpload(fileInputId, urlInputId) {
-    document.getElementById(fileInputId)?.addEventListener('change', (e) => {
+    document.getElementById(fileInputId)?.addEventListener('change',
+        // Vérifie la taille de l'image puis la charge dans le champ associé.
+        (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         if (file.size > 400 * 1024) {
@@ -279,6 +290,7 @@ function bindImageUpload(fileInputId, urlInputId) {
             return;
         }
         const reader = new FileReader();
+        // Place l'image chargée dans le champ URL correspondant.
         reader.onload = () => {
             const urlInput = document.getElementById(urlInputId);
             if (urlInput && typeof reader.result === 'string') {
@@ -289,11 +301,14 @@ function bindImageUpload(fileInputId, urlInputId) {
     });
 }
 
+// Relie les formulaires, sélecteurs de préférences et actions de gestion des données.
 function bindEvents() {
     bindImageUpload('company-logo-file', 'company-logo-url');
     bindImageUpload('admin-photo-file', 'admin-photo-url');
 
-    document.getElementById('general-settings-form')?.addEventListener('submit', (e) => {
+    document.getElementById('general-settings-form')?.addEventListener('submit',
+        // Valide et enregistre les noms et le logo de l'espace de travail.
+        (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
         const appName = String(fd.get('appName') || '').trim();
@@ -318,8 +333,12 @@ function bindEvents() {
         renderPage();
     });
 
-    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-theme-choice]').forEach(
+        // Relie chaque choix de thème au réglage de l'apparence.
+        (btn) => {
+        btn.addEventListener('click',
+            // Enregistre le thème sélectionné et actualise la page.
+            () => {
             const theme = btn.getAttribute('data-theme-choice');
             updateSettings({ theme });
             pageContext?.refreshShell?.();
@@ -328,8 +347,12 @@ function bindEvents() {
         });
     });
 
-    document.querySelectorAll('[data-sidebar-choice]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-sidebar-choice]').forEach(
+        // Relie chaque préférence d'affichage au réglage de la barre latérale.
+        (btn) => {
+        btn.addEventListener('click',
+            // Enregistre l'état réduit ou étendu et actualise la page.
+            () => {
             const collapsed = btn.getAttribute('data-sidebar-choice') === 'collapsed';
             updateSettings({ sidebarCollapsed: collapsed });
             pageContext?.refreshShell?.();
@@ -338,8 +361,12 @@ function bindEvents() {
         });
     });
 
-    document.querySelectorAll('[data-settings-lang]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+    document.querySelectorAll('[data-settings-lang]').forEach(
+        // Relie chaque bouton de langue à la traduction de l'interface.
+        (btn) => {
+        btn.addEventListener('click',
+            // Applique la langue choisie si elle possède un code valide.
+            async () => {
             const lang = btn.getAttribute('data-settings-lang');
             if (lang) {
                 await setLanguage(lang);
@@ -347,7 +374,9 @@ function bindEvents() {
         });
     });
 
-    document.getElementById('profile-settings-form')?.addEventListener('submit', (e) => {
+    document.getElementById('profile-settings-form')?.addEventListener('submit',
+        // Enregistre le nom, le titre et la photo du profil administrateur.
+        (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
         updateSettings({
@@ -368,12 +397,16 @@ function bindEvents() {
         renderPage();
     });
 
-    document.getElementById('export-json-btn')?.addEventListener('click', () => {
+    document.getElementById('export-json-btn')?.addEventListener('click',
+        // Télécharge une sauvegarde JSON des données locales.
+        () => {
         downloadJsonFile(`staffmanager-backup-${new Date().toISOString().slice(0, 10)}.json`, getStorageSnapshot());
         toastSuccess(t('settings.exportedJsonToast'));
     });
 
-    document.getElementById('import-json-file')?.addEventListener('change', async (e) => {
+    document.getElementById('import-json-file')?.addEventListener('change',
+        // Valide et importe une sauvegarde JSON après confirmation.
+        async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
@@ -429,7 +462,9 @@ function bindEvents() {
         }
     });
 
-    document.getElementById('clear-data-btn')?.addEventListener('click', async () => {
+    document.getElementById('clear-data-btn')?.addEventListener('click',
+        // Demande confirmation puis vide les données métier locales.
+        async () => {
         const confirmed = await confirmDialog({
             title: t('settings.clearConfirmTitle'),
             message: t('settings.clearConfirmMsg'),
@@ -450,7 +485,9 @@ function bindEvents() {
         renderPage();
     });
 
-    document.getElementById('reset-app-btn')?.addEventListener('click', async () => {
+    document.getElementById('reset-app-btn')?.addEventListener('click',
+        // Demande de saisir RESET puis restaure les données et réglages de démonstration.
+        async () => {
         const confirmed = await confirmDialog({
             title: t('settings.resetConfirmTitle'),
             message: t('settings.resetConfirmMsg'),
@@ -474,7 +511,9 @@ initAdminPage({
     activePage: 'settings',
     titleKey: 'nav.settings',
     breadcrumbs: [{ labelKey: 'nav.settings' }],
-    renderContent: (ctx) => {
+    renderContent:
+        // Mémorise le contexte administrateur puis affiche les paramètres.
+        (ctx) => {
         pageContext = ctx;
         renderPage();
     },

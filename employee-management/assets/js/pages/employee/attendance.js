@@ -34,6 +34,7 @@ const state = {
     pageSize: 10,
 };
 
+// Retourne les années présentes dans les pointages avec l'année courante.
 function getAvailableYears(records) {
     const years = new Set([String(new Date().getFullYear())]);
     for (const r of records) {
@@ -41,14 +42,19 @@ function getAvailableYears(records) {
             years.add(String(r.date).slice(0, 4));
         }
     }
-    return Array.from(years).sort((a, b) => b.localeCompare(a));
+    return Array.from(years).sort(
+        /* Classe les années de la plus récente à la plus ancienne. */
+        (a, b) => b.localeCompare(a));
 }
 
+// Filtre et trie les pointages personnels selon les critères choisis.
 function getFilteredRecords(employeeId) {
     const all = getEmployeeAttendance(employeeId);
     const q = normalizeSearchText(state.search);
 
-    const filtered = all.filter((rec) => {
+    const filtered = all.filter(
+        /* Garde les pointages correspondant à la recherche et aux filtres de date et de statut. */
+        (rec) => {
         const d = String(rec.date || '');
         if (q && !normalizeSearchText(`${rec.date} ${rec.status} ${translateStatus(rec.status)} ${rec.notes || ''}`).includes(q)) return false;
         if (state.dateQuery && d !== state.dateQuery) return false;
@@ -60,7 +66,9 @@ function getFilteredRecords(employeeId) {
         return true;
     });
 
-    filtered.sort((a, b) => {
+    filtered.sort(
+        /* Compare deux pointages selon la colonne et le sens de tri choisis. */
+        (a, b) => {
         const key = state.sortKey;
         let valA = a[key] ?? '';
         let valB = b[key] ?? '';
@@ -76,6 +84,7 @@ function getFilteredRecords(employeeId) {
     return { all, filtered };
 }
 
+// Affiche le pointage du jour et l'action d'arrivée ou de départ disponible.
 function renderClockActionBanner(employeeId) {
     const today = getTodayISO();
     const todayRecord = getTodayEmployeeAttendance(employeeId, today);
@@ -125,6 +134,7 @@ function renderClockActionBanner(employeeId) {
     `;
 }
 
+// Affiche les statistiques, filtres et pointages personnels de l'employé.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content || !pageContext) return;
@@ -202,21 +212,27 @@ function renderPage() {
                         <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.attendance.month'))}</label>
                         <select id="att-month-filter" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             <option value="">${escapeHtml(t('employeePortal.attendance.allMonths'))}</option>
-                            ${months.map((m) => `<option value="${m.value}" ${state.month === m.value ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
+                            ${months.map(
+                                /* Crée une option de filtre pour chaque mois localisé. */
+                                (m) => `<option value="${m.value}" ${state.month === m.value ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
                         </select>
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.attendance.year'))}</label>
                         <select id="att-year-filter" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             <option value="">${escapeHtml(t('employeePortal.attendance.allYears'))}</option>
-                            ${years.map((y) => `<option value="${y}" ${state.year === y ? 'selected' : ''}>${y}</option>`).join('')}
+                            ${years.map(
+                                /* Crée une option de filtre pour chaque année disponible. */
+                                (y) => `<option value="${y}" ${state.year === y ? 'selected' : ''}>${y}</option>`).join('')}
                         </select>
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">${escapeHtml(t('employeePortal.attendance.status'))}</label>
                         <select id="att-status-filter" class="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             <option value="">${escapeHtml(t('employeePortal.attendance.allStatuses'))}</option>
-                            ${ATTENDANCE_STATUSES.map((s) => `<option value="${escapeHtml(s)}" ${state.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
+                            ${ATTENDANCE_STATUSES.map(
+                                /* Crée une option traduite pour chaque statut de présence. */
+                                (s) => `<option value="${escapeHtml(s)}" ${state.status === s ? 'selected' : ''}>${escapeHtml(translateStatus(s))}</option>`).join('')}
                         </select>
                     </div>
                     <div>
@@ -242,8 +258,11 @@ function renderPage() {
     bindEvents(employee, all, filtered);
 }
 
+// Relie les commandes de pointage, filtres, export et pagination.
 function bindEvents(employee, all, filtered) {
-    document.getElementById('emp-clock-in-btn')?.addEventListener('click', () => {
+    document.getElementById('emp-clock-in-btn')?.addEventListener('click',
+        // Enregistre l'heure d'arrivée et actualise le profil de l'employé.
+        () => {
         try {
             const rec = clockInEmployee(employee.id);
             toastSuccess(t('employeePortal.attendance.clockedInToast', { time: rec.checkIn }));
@@ -254,7 +273,9 @@ function bindEvents(employee, all, filtered) {
         }
     });
 
-    document.getElementById('emp-clock-out-btn')?.addEventListener('click', () => {
+    document.getElementById('emp-clock-out-btn')?.addEventListener('click',
+        // Enregistre l'heure de départ et actualise le profil de l'employé.
+        () => {
         try {
             const rec = clockOutEmployee(employee.id);
             toastSuccess(t('employeePortal.attendance.clockedOutToast', { time: rec.checkOut, hours: formatHours(rec.workingHours) }));
@@ -265,7 +286,9 @@ function bindEvents(employee, all, filtered) {
         }
     });
 
-    document.getElementById('emp-export-att-btn')?.addEventListener('click', () => {
+    document.getElementById('emp-export-att-btn')?.addEventListener('click',
+        // Exporte les pointages filtrés de l'employé au format CSV.
+        () => {
         if (!filtered.length) {
             toastError(t('employeePortal.attendance.noExportToast'));
             return;
@@ -274,37 +297,51 @@ function bindEvents(employee, all, filtered) {
         toastSuccess(t('employeePortal.attendance.exportedToast', { count: filtered.length }));
     });
 
-    document.getElementById('att-date-query')?.addEventListener('change', (e) => {
+    document.getElementById('att-date-query')?.addEventListener('change',
+        // Filtre les pointages sur la date exacte choisie.
+        (e) => {
         state.dateQuery = e.target.value;
         state.page = 1;
         renderPage();
     });
-    document.getElementById('att-month-filter')?.addEventListener('change', (e) => {
+    document.getElementById('att-month-filter')?.addEventListener('change',
+        // Filtre les pointages sur le mois choisi.
+        (e) => {
         state.month = e.target.value;
         state.page = 1;
         renderPage();
     });
-    document.getElementById('att-year-filter')?.addEventListener('change', (e) => {
+    document.getElementById('att-year-filter')?.addEventListener('change',
+        // Filtre les pointages sur l'année choisie.
+        (e) => {
         state.year = e.target.value;
         state.page = 1;
         renderPage();
     });
-    document.getElementById('att-status-filter')?.addEventListener('change', (e) => {
+    document.getElementById('att-status-filter')?.addEventListener('change',
+        // Filtre les pointages sur le statut choisi.
+        (e) => {
         state.status = e.target.value;
         state.page = 1;
         renderPage();
     });
-    document.getElementById('att-start-date')?.addEventListener('change', (e) => {
+    document.getElementById('att-start-date')?.addEventListener('change',
+        // Définit la date de début de la période filtrée.
+        (e) => {
         state.startDate = e.target.value;
         state.page = 1;
         renderPage();
     });
-    document.getElementById('att-end-date')?.addEventListener('change', (e) => {
+    document.getElementById('att-end-date')?.addEventListener('change',
+        // Définit la date de fin de la période filtrée.
+        (e) => {
         state.endDate = e.target.value;
         state.page = 1;
         renderPage();
     });
-    document.getElementById('att-clear-filters')?.addEventListener('click', () => {
+    document.getElementById('att-clear-filters')?.addEventListener('click',
+        // Réinitialise la recherche, les filtres de présence et la pagination.
+        () => {
         state.search = '';
         state.dateQuery = '';
         state.month = '';
@@ -329,25 +366,30 @@ function bindEvents(employee, all, filtered) {
                 key: 'date',
                 label: t('employeePortal.attendance.colDate'),
                 sortable: true,
-                render: (r) => `<span class="tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100">${formatDate(r.date)}</span>`,
+                render: /* Formate la date du pointage. */
+                    (r) => `<span class="tabular-nums text-xs font-semibold text-slate-900 dark:text-slate-100">${formatDate(r.date)}</span>`,
             },
             {
                 key: 'checkIn',
                 label: t('employeePortal.attendance.colCheckIn'),
                 sortable: true,
-                render: (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkIn || '—')}</span>`,
+                render: /* Affiche l'heure d'arrivée ou un tiret si elle manque. */
+                    (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkIn || '—')}</span>`,
             },
             {
                 key: 'checkOut',
                 label: t('employeePortal.attendance.colCheckOut'),
                 sortable: true,
-                render: (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkOut || '—')}</span>`,
+                render: /* Affiche l'heure de départ ou un tiret si elle manque. */
+                    (r) => `<span class="tabular-nums text-xs">${escapeHtml(r.checkOut || '—')}</span>`,
             },
             {
                 key: 'workingHours',
                 label: t('employeePortal.attendance.colWorkingHours'),
                 sortable: true,
-                render: (r) => {
+                render:
+                    // Calcule et affiche les heures travaillées et leur bilan journalier.
+                    (r) => {
                     const workSummary = getAttendanceWorkSummary(r);
                     return `<div class="flex flex-col"><span class="tabular-nums text-xs font-semibold text-slate-800 dark:text-slate-200">${formatHoursClock(workSummary.workingHours)}</span><span class="text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(formatWorkBalance(workSummary))}</span></div>`;
                 },
@@ -356,12 +398,14 @@ function bindEvents(employee, all, filtered) {
                 key: 'status',
                 label: t('employeePortal.attendance.colStatus'),
                 sortable: true,
-                render: (r) => renderStatusBadge(r.status),
+                render: /* Affiche le statut du pointage sous forme de badge. */
+                    (r) => renderStatusBadge(r.status),
             },
             {
                 key: 'notes',
                 label: t('employeePortal.attendance.colNotes'),
-                render: (r) => `<span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(r.notes || '—')}</span>`,
+                render: /* Affiche les notes du pointage ou un tiret si elles manquent. */
+                    (r) => `<span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(r.notes || '—')}</span>`,
             },
         ],
         rows: pageRows,
@@ -370,7 +414,9 @@ function bindEvents(employee, all, filtered) {
         page: state.page,
         pageSize: state.pageSize,
         totalItems: filtered.length,
-        onSort: (key) => {
+        onSort:
+            // Change le sens du tri ou sélectionne une autre colonne.
+            (key) => {
             if (state.sortKey === key) {
                 state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
             } else {
@@ -379,11 +425,15 @@ function bindEvents(employee, all, filtered) {
             }
             renderPage();
         },
-        onPageChange: (next) => {
+        onPageChange:
+            // Affiche la page de pointages choisie.
+            (next) => {
             state.page = next;
             renderPage();
         },
-        onPageSizeChange: (nextSize) => {
+        onPageSizeChange:
+            // Applique la taille de page choisie et revient au début.
+            (nextSize) => {
             state.pageSize = nextSize;
             state.page = 1;
             renderPage();
@@ -402,12 +452,16 @@ initEmployeePage({
     activePage: 'attendance',
     titleKey: 'nav.myAttendance',
     breadcrumbs: [{ labelKey: 'nav.attendance' }],
-    onSearch: (val) => {
+    onSearch:
+        // Applique la recherche globale puis revient à la première page.
+        (val) => {
         state.search = val;
         state.page = 1;
         renderPage();
     },
-    renderContent: (ctx) => {
+    renderContent:
+        // Mémorise le contexte employé et affiche ses pointages.
+        (ctx) => {
         pageContext = ctx;
         renderPage();
     },

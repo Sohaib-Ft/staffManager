@@ -11,6 +11,7 @@ class AppServiceProvider extends ServiceProvider
     // Configure le lien et le message des courriels de réinitialisation.
     public function boot(): void
     {
+        // Construit le lien de réinitialisation avec le jeton et l'adresse du compte.
         $makeResetUrl = static function (object $notifiable, string $token): string {
             return rtrim((string) config('app.frontend_url'), '/')
                 .'/reset-password.html?'
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
         };
 
         ResetPassword::createUrlUsing($makeResetUrl);
+        // Rédige le courriel de réinitialisation avec le lien personnalisé.
         ResetPassword::toMailUsing(static function (object $notifiable, string $token) use ($makeResetUrl): MailMessage {
             return (new MailMessage)
                 ->subject('Réinitialisation de votre mot de passe')

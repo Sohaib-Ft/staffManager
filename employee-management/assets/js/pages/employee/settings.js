@@ -11,21 +11,26 @@ import { applyFormErrors } from '../../utils/validation.js';
 
 let pageContext = null;
 
+// Retourne les classes CSS communes aux champs modifiables.
 function inputClass() {
     return 'mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100';
 }
 
+// Retourne les classes CSS des champs d'information non modifiables.
 function readonlyClass() {
     return 'mt-1.5 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400';
 }
 
+// Mémorise les valeurs saisies avant le redessin de la page.
 function snapshotFormDrafts() {
     const draft = {};
     for (const formId of ['emp-profile-form', 'emp-password-form']) {
         const form = document.getElementById(formId);
         if (!form) continue;
         draft[formId] = {};
-        form.querySelectorAll('input[name], textarea[name], select[name]').forEach((el) => {
+        form.querySelectorAll('input[name], textarea[name], select[name]').forEach(
+            // Copie la valeur des champs actifs qui ne sont pas des fichiers.
+            (el) => {
             if (!el.disabled && !el.readOnly && el.type !== 'file') {
                 draft[formId][el.name] = el.value;
             }
@@ -34,6 +39,7 @@ function snapshotFormDrafts() {
     return draft;
 }
 
+// Restaure les valeurs de formulaire précédemment mémorisées.
 function restoreFormDrafts(draft) {
     for (const [formId, fields] of Object.entries(draft || {})) {
         const form = document.getElementById(formId);
@@ -47,6 +53,7 @@ function restoreFormDrafts(draft) {
     }
 }
 
+// Affiche les informations personnelles, préférences et options de sécurité.
 function renderPage() {
     const content = document.getElementById('page-content');
     if (!content || !pageContext) return;
@@ -191,7 +198,9 @@ function renderPage() {
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(t('languages.label'))}</label>
                     <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t('languages.description'))}</p>
                     <div class="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                        ${LANGUAGE_OPTIONS.map((opt) => {
+                        ${LANGUAGE_OPTIONS.map(
+                            /* Construit le bouton d'une langue et indique si elle est active. */
+                            (opt) => {
                             const active = opt.code === currentLang;
                             return `
                                 <button type="button" data-settings-lang="${escapeHtml(opt.code)}" class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${active ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}">
@@ -241,8 +250,11 @@ function renderPage() {
     bindEvents(employee);
 }
 
+// Relie les formulaires de profil, de mot de passe et de préférences.
 function bindEvents(employee) {
-    document.getElementById('emp-self-photo-file')?.addEventListener('change', (e) => {
+    document.getElementById('emp-self-photo-file')?.addEventListener('change',
+        // Vérifie la taille de la photo et la charge dans le champ associé.
+        (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         if (file.size > 400 * 1024) {
@@ -250,6 +262,7 @@ function bindEvents(employee) {
             return;
         }
         const reader = new FileReader();
+        // Place la photo chargée dans le champ contenant l'image.
         reader.onload = () => {
             const urlInput = document.getElementById('emp-self-photo-url');
             if (urlInput && typeof reader.result === 'string') {
@@ -259,7 +272,9 @@ function bindEvents(employee) {
         reader.readAsDataURL(file);
     });
 
-    document.getElementById('emp-profile-form')?.addEventListener('submit', (e) => {
+    document.getElementById('emp-profile-form')?.addEventListener('submit',
+        // Enregistre les coordonnées et contacts d'urgence modifiables de l'employé.
+        (e) => {
         e.preventDefault();
         const form = e.target;
         applyFormErrors(form, {});
@@ -285,8 +300,12 @@ function bindEvents(employee) {
         }
     });
 
-    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-theme-choice]').forEach(
+        // Relie chaque choix au réglage du thème de l'interface.
+        (btn) => {
+        btn.addEventListener('click',
+            // Enregistre le thème sélectionné puis actualise la page.
+            () => {
             const theme = btn.getAttribute('data-theme-choice');
             updateSettings({ theme });
             pageContext?.refreshShell?.();
@@ -295,8 +314,12 @@ function bindEvents(employee) {
         });
     });
 
-    document.querySelectorAll('[data-sidebar-choice]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-sidebar-choice]').forEach(
+        // Relie chaque choix à l'affichage réduit ou étendu de la barre latérale.
+        (btn) => {
+        btn.addEventListener('click',
+            // Enregistre la préférence puis actualise la page.
+            () => {
             const collapsed = btn.getAttribute('data-sidebar-choice') === 'collapsed';
             updateSettings({ sidebarCollapsed: collapsed });
             pageContext?.refreshShell?.();
@@ -305,8 +328,12 @@ function bindEvents(employee) {
         });
     });
 
-    document.querySelectorAll('[data-settings-lang]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+    document.querySelectorAll('[data-settings-lang]').forEach(
+        // Relie chaque bouton au changement de langue de l'interface.
+        (btn) => {
+        btn.addEventListener('click',
+            // Applique la langue choisie lorsque son code est présent.
+            async () => {
             const lang = btn.getAttribute('data-settings-lang');
             if (lang) {
                 await setLanguage(lang);
@@ -314,7 +341,9 @@ function bindEvents(employee) {
         });
     });
 
-    document.getElementById('emp-password-form')?.addEventListener('submit', async (e) => {
+    document.getElementById('emp-password-form')?.addEventListener('submit',
+        // Vérifie les mots de passe puis demande leur changement à l'API Laravel.
+        async (e) => {
         e.preventDefault();
         const form = e.target;
         const submitBtn = document.getElementById('emp-change-pwd-btn');
@@ -370,7 +399,9 @@ initEmployeePage({
     activePage: 'settings',
     titleKey: 'nav.mySettings',
     breadcrumbs: [{ labelKey: 'nav.settings' }],
-    renderContent: (ctx) => {
+    renderContent:
+        // Mémorise le contexte employé puis affiche ses paramètres.
+        (ctx) => {
         pageContext = ctx;
         renderPage();
     },
